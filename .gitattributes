@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.zip binary
+www/audio/*.js -diff linguist-generated
+www/js/textures.js -diff linguist-generated

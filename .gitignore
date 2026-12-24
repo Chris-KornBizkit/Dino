@@ -1,0 +1,12 @@
+node_modules/
+dist/
+test-results/
+__pycache__/
+*.pyc
+android/
+ios/
+*.keystore
+*.jks
+.env*
+.DS_Store
+Thumbs.db

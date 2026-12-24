@@ -1,0 +1,113 @@
+'use strict';
+/* 지형·구역. 구역을 옮길 때 이전 구역의 GPU 버퍼를 모두 해제한다 */
+const dist2 = (x, z, a, b) => Math.hypot(x - a, z - b);
+const segD = (x, z, a, b, c, d) => { const vx = c - a, vz = d - b, t = clamp(((x - a) * vx + (z - b) * vz) / (vx * vx + vz * vz), 0, 1); return Math.hypot(x - a - vx * t, z - b - vz * t); };
+const SHOPS = [
+  { id: 'weapon', n: '무기 상점', who: '돌쇠', x: -15, z: 4, sign: 'sword', roof: ['#8f3f2e', '#d9764a'], look: { skin: '#b87a50', hair: '#3a2a22', cloth: '#7d3b2a', fur: '#c9b48e', trim: '#d9a441', hs: 'short', w: 1.2 }, say: '날이 선 놈으로 골라 보게!' },
+  { id: 'bank', n: '은행', who: '금나비', x: 15, z: 4, sign: 'coin', roof: ['#2f6d68', '#6fb3a0'], look: { skin: '#e9bd98', hair: '#d9a441', cloth: '#2f5f5a', fur: '#f5efe0', trim: '#f2c94c', hs: 'bun', w: .95 }, say: '맡겨 두면 쓰러져도 잃지 않아요.' },
+  { id: 'general', n: '잡화 상점', who: '도토리', x: -14, z: 19, sign: 'bag', roof: ['#9a6a22', '#e8b44c'], look: { skin: '#d9a070', hair: '#6b3f22', cloth: '#c98a2c', fur: '#efe0bd', trim: '#7a3f2a', hs: 'bob', w: 1 }, say: '없는 것 빼고 다 있답니다!' },
+  { id: 'hospital', n: '병원', who: '새하', x: 14, z: 19, sign: 'leaf', roof: ['#4b6fa0', '#9cc0dc'], look: { skin: '#f0c9a8', hair: '#f2ece0', cloth: '#eef2ee', fur: '#ffffff', trim: '#d9483b', hs: 'bun', w: .92 }, say: '어디 아픈 곳 있나요?' },
+  { id: 'ranch', n: '공룡 우리', who: '모루', x: 19, z: -13, sign: 'egg', roof: ['#5f7f36', '#b3cc66'], look: { skin: '#a56e48', hair: '#26201c', cloth: '#5f7f36', fur: '#d8c8a8', trim: '#e88f6a', hs: 'spiky', w: 1.05 }, say: '밥은 하루 세 번, 산책은 두 번!' }
+];
+const CHIEF = { id: 'chief', n: '촌장 해오름', who: '해오름', x: 2.6, z: -5.5, look: { skin: '#c99068', hair: '#eeeae0', cloth: '#5a4a7a', fur: '#f5efe0', trim: '#e39a35', hs: 'old', old: 1, w: 1.05 } };
+
+const ZONES = {
+  village: {
+    n: '올빼미 마을', half: 46, seed: 7, town: 1, env: { sun: [.55, .62, .5], lc: [1.75, 1.42, 1.02], sky: [.42, .5, .66], gr: [.27, .22, .16], fog: [.95, .78, .6], fr: [38, 130], top: [.2, .42, .68], cl: .9 }, amb: { n: 60, c: [1, .86, .5], fall: .15, wind: .3, s: .075, glow: 1 }, spawn: [0, 24, PI],
+    exits: [{ to: 'field', x: 0, z: 39, at: [0, -57, 0], n: '바람결 들판', c: '#8cc152' }], gc: ['#6f9445', '#98ad58', '#c4a06c', '#5f8240'],
+    h(x, z) { const d = Math.hypot(x, z + 2), e = smooth(25, 42, d) * (1 - smooth(7, 3.5, Math.abs(x)) * smooth(10, 20, z)); return e * (4 + fbm(x * .08 + 5, z * .08) * 6) + (fbm(x * .3, z * .3) - .5) * .18; },
+    path(x, z) { let d = Math.min(segD(x, z, 0, 50, 0, 0) - 1.9, dist2(x, z, 0, 9) - 6.5); for (const s of SHOPS) d = Math.min(d, segD(x, z, 0, 9, s.x * .82, s.z + (s.z > 9 ? -1 : 1)) - 1.2); return d; }
+  },
+  field: {
+    n: '바람결 들판', half: 72, seed: 21, lv: [1, 12], env: { sun: [.45, .75, .35], lc: [1.75, 1.6, 1.25], sky: [.45, .58, .75], gr: [.26, .27, .15], fog: [.76, .87, .9], fr: [45, 125], top: [.13, .4, .78], cl: 1 }, amb: { n: 70, c: [1, .97, .85], fall: .25, wind: 1.1, s: .06, al: .8 }, spawn: [0, -57, 0],
+    exits: [{ to: 'village', x: 0, z: -64, at: [0, 31, PI], n: '올빼미 마을', c: '#ffc861' }, { to: 'mount', x: 63, z: 8, at: [-55, 0, PI / 2], n: '붉은턱 산지', c: '#e2572b', lv: 10 }, { to: 'snow', x: -63, z: 14, at: [55, 0, -PI / 2], n: '흰숨 설원', c: '#8fdcf2', lv: 22 }], gc: ['#5f9440', '#8bb04c', '#c9ab72', '#47793a'], lord: { sp: 9, lv: 14, x: 2, z: 57 }, pond: [-22, -16, 12],
+    h(x, z) { let h = fbm(x * .035 + 3, z * .035) * 7 - 2.4 + fbm(x * .12, z * .12) * .9; h *= smooth(6, 20, dist2(x, z, 0, -62)); h = lerp(h, .9, smooth(10, 4, this.path(x, z)) * .75); const p = this.pond; h = lerp(-1.7, h, smooth(p[2] - 5, p[2] + 5, dist2(x, z, p[0], p[1]))); return h; },
+    path(x, z) { const w = Math.sin(z * .09) * 3; return Math.min(segD(x - w, z, 0, -72, 0, 57), segD(x, z + Math.sin(x * .1) * 2, 0, 6, 72, 8), segD(x, z + Math.sin(x * .1) * 2, 0, 6, -72, 14)) - 1.7; }
+  },
+  mount: {
+    n: '붉은턱 산지', half: 72, seed: 55, lv: [10, 25], env: { sun: [-.5, .55, .45], lc: [1.7, 1.25, .88], sky: [.5, .47, .6], gr: [.32, .2, .14], fog: [.93, .72, .56], fr: [40, 120], top: [.24, .38, .62], cl: .7 }, amb: { n: 70, c: [1, .72, .4], fall: -.2, wind: 1.5, s: .05, al: .7 }, spawn: [-55, 0, PI / 2],
+    exits: [{ to: 'field', x: -64, z: 0, at: [55, 8, -PI / 2], n: '바람결 들판', c: '#8cc152' }], gc: ['#a8693f', '#c98f5a', '#ddb27c', '#7d4a34'], lord: { sp: 19, lv: 26, x: 55, z: -24 },
+    h(x, z) { const n = fbm(x * .04 + 11, z * .04 + 2), st = Math.floor(n * 7) / 7 + smooth(.55, 1, n * 7 % 1) / 7; let h = st * 13 - 4.5; h = lerp(h, 1.2, smooth(9, 2.5, this.path(x, z))); h = lerp(h, 1.2, smooth(15, 8, dist2(x, z, 55, -24))); return h; },
+    path(x, z) { return Math.min(segD(x, z + Math.sin(x * .11) * 4, -72, 0, 20, 4), segD(x, z, 20, 4, 55, -24), segD(x + Math.sin(z * .1) * 3, z, 0, 0, 8, 55), segD(x, z, -20, 0, -26, -52), segD(x, z, 8, 45, 52, 40), segD(x, z, 52, 40, 55, -24)) - 3; }
+  },
+  snow: {
+    n: '흰숨 설원', half: 72, seed: 88, lv: [22, 40], env: { sun: [-.4, .5, -.55], lc: [1.3, 1.22, 1.2], sky: [.42, .54, .8], gr: [.26, .32, .42], fog: [.8, .87, .95], fr: [30, 105], top: [.24, .42, .72], cl: .8 }, amb: { n: 260, c: [1, 1, 1], fall: 1.3, wind: .9, s: .09, al: .9 }, spawn: [55, 0, -PI / 2],
+    exits: [{ to: 'field', x: 64, z: 0, at: [-55, 14, PI / 2], n: '바람결 들판', c: '#8cc152' }], gc: ['#c3d3e2', '#dbe6ef', '#9fb8cf', '#8aa6c0'], lord: { sp: 29, lv: 40, x: -55, z: 12 }, pond: [4, 26, 17], ice: 1,
+    h(x, z) { let h = fbm(x * .03 + 7, z * .03 + 8) * 9 - 3.2 + fbm(x * .1, z * .1) * .8; h = lerp(h, 1, smooth(9, 3, this.path(x, z)) * .8); const p = this.pond; return lerp(-.35, h, smooth(p[2] - 4, p[2] + 6, dist2(x, z, p[0], p[1]))); },
+    path(x, z) { return Math.min(segD(x, z + Math.sin(x * .08) * 5, 72, 0, -55, 12), segD(x, z, 10, -2, -10, -55)) - 1.8; }
+  }
+};
+/** 구역 가장자리를 산으로 둘러싼다 (출구 쪽은 열어 둠) */
+function groundH(Z, x, z) {
+  let h = Z.h(x, z); const e = Math.max(Math.abs(x), Math.abs(z)) - Z.half + 9;
+  if (e > 0 && !Z.town) { let o = 1; for (const q of Z.exits) o = Math.min(o, smooth(4, 11, Math.abs(q.x) > Math.abs(q.z) ? Math.abs(z - q.z) : Math.abs(x - q.x))); h += smooth(0, 15, e) * (7 + noise(x * .13, z * .13) * 9) * o; } return h;
+}
+const World = {
+  Z: null, id: '', chunks: [], cols: [], extra: [],
+  dispose() { for (const c of this.chunks) R.free(c.m); this.chunks.length = 0; this.cols.length = 0; this.arena = this.disposeArena(); if (this.water) R.free(this.water); this.water = null; },
+  disposeArena() { if (this.arena) for (const m of this.arena) R.free(m.m); return null; },
+  terrain(Z, half, n, hf) {
+    const g = [], st = half * 2 / n, H = new Float32Array((n + 3) * (n + 3)), I = (i, j) => (j + 1) * (n + 3) + i + 1; for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) H[I(i, j)] = hf(-half + i * st, -half + j * st);
+    const V = (i, j) => { const x = -half + i * st, z = -half + j * st, h = H[I(i, j)], nn = vnorm([H[I(i - 1, j)] - H[I(i + 1, j)], 2 * st, H[I(i, j - 1)] - H[I(i, j + 1)]]), c = Z.gc; let k = mix(c[0], c[1], clamp(fbm(x * .11 + 3, z * .11) * 1.7 - .35, 0, 1)); k = mix(k, c[3], smooth(.9, .66, nn[1])); if (Z.id === 'mount') k = mix(k, '#8c4a33', (Math.sin(h * 3.2) > .3 ? .35 : 0)); const p = hf === arenaH ? 9 : Z.path(x, z); k = mix(k, c[2], smooth(1.2, -.7, p + noise(x, z) - .5) * .9); if (Z.pond && h < -.35 && !Z.ice) k = mix(k, '#c9b483', .8); return [x, h, z, ...nn, ...k, 0]; };
+    const row = Array.from({ length: n + 1 }, (_, j) => Array.from({ length: n + 1 }, (_, i) => V(i, j))), B = 5, bs = Math.ceil(n / B), out = [];
+    for (let a = 0; a < B; a++) for (let b = 0; b < B; b++) { const d = []; for (let j = a * bs; j < Math.min(n, (a + 1) * bs); j++) for (let i = b * bs; i < Math.min(n, (b + 1) * bs); i++) { const p = row[j][i], q = row[j][i + 1], r = row[j + 1][i + 1], s = row[j + 1][i]; if ((i + j) & 1) d.push(...p, ...r, ...q, ...p, ...s, ...r); else d.push(...p, ...s, ...q, ...q, ...s, ...r); } if (d.length) out.push({ m: R.mesh(new Float32Array(d)), k: 2, x: -half + (b + .5) * bs * st, z: -half + (a + .5) * bs * st, r: bs * st * .75, s: true }); } return out;
+  },
+  load(id) {
+    this.dispose(); const Z = this.Z = ZONES[id]; Z.id = this.id = id; Object.assign(R.env, Z.env); FX.amb = { ...Z.amb, at: [0, 0, 0] };
+    const N = 6, W = Z.half + 14, grid = Array.from({ length: N * N }, () => new Geo()), tall = Array.from({ length: N * N }, () => new Geo()), cell = (x, z) => clamp((x + W) / (2 * W) * N | 0, 0, N - 1) + N * clamp((z + W) / (2 * W) * N | 0, 0, N - 1), r = seeded(Z.seed);
+    this.chunks = this.terrain(Z, W, Z.town ? 64 : 100, (x, z) => groundH(Z, x, z));
+    const put = (x, z, ry, s, f, col = 0, small = false, dy = 0) => { (small ? grid : tall)[cell(x, z)].at(x, groundH(Z, x, z) + dy, z, ry, s, g => f(g, r)); if (col) this.cols.push({ x, z, r: col }); };
+    const free = (x, z, m) => { if (Z.path(x, z) < m) return false; for (const e of Z.exits) if (dist2(x, z, e.x, e.z) < 7) return false; if (Z.pond && dist2(x, z, Z.pond[0], Z.pond[1]) < Z.pond[2] + 1) return false; if (Z.lord && dist2(x, z, Z.lord.x, Z.lord.z) < 9) return false; return true; };
+    const scatter = (n, m, f) => { for (let i = 0, k = 0; k < n && i < n * 4; i++) { const x = r(-Z.half + 1, Z.half - 1), z = r(-Z.half + 1, Z.half - 1); if (free(x, z, m) && f(x, z) !== false) k++; } };
+    for (const e of Z.exits) { const f = Math.abs(e.x) > Math.abs(e.z); if (Z.town) { put(e.x, e.z - 5, PI, 1, g => Build.gate(g, r)); for (const s of [-1, 1]) this.cols.push({ x: e.x + s * 3.4, z: e.z - 5, r: 1.2 }); } else { put(e.x, e.z, f ? PI / 2 : 0, 1, g => Build.portal(g, r, e.c)); for (const s of [-1, 1]) this.cols.push({ x: e.x + (f ? 0 : s * 1.9), z: e.z + (f ? s * 1.9 : 0), r: .7 }); } }
+    this[id](Z, put, scatter, r); if (Z.lord) for (let i = 0; i < 7; i++) { const t = i / 7 * TAU + .3, x = Z.lord.x + Math.cos(t) * 7.5, z = Z.lord.z + Math.sin(t) * 7.5; if (Z.path(x, z) > 0) put(x, z, -t + PI / 2, 1, g => { Prop.rock(g, r, '#77808a', .8); g.ball([0, .95, 0], [.16, .3, .16], '#fff0b0', 7, -1); }, .7); }
+    [[grid, false], [tall, true]].forEach(([a, s]) => a.forEach((g, i) => { if (g.d.length) this.chunks.push({ m: g.mesh(), k: 0, x: -W + (i % N + .5) * 2 * W / N, z: -W + ((i / N | 0) + .5) * 2 * W / N, r: W / N * 1.5 + 3, s }); g.d = null; }));
+    if (Z.pond) { const g = new Geo(), n = 14, c = C(Z.ice ? '#a9d6e8' : '#2f8ca6'), [px, pz, q] = Z.pond, s = (q + 5) * 2 / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = px - q - 5 + i * s, z = pz - q - 5 + j * s, y = Z.ice ? .02 : -.45; g.quad([x, y, z], [x, y, z + s], [x + s, y, z + s], [x + s, y, z], c, 0); } this.water = g.mesh(); }
+    /* 미니맵 바탕 */
+    const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d'), im = cx.createImageData(S, S); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = (i / S * 2 - 1) * Z.half, z = (j / S * 2 - 1) * Z.half, h = groundH(Z, x, z), l = clamp((h - groundH(Z, x - 1.5, z - 1.5)) * .16 + 1, .65, 1.25); let c = Z.path(x, z) < .3 ? C(Z.gc[2]) : C(Z.gc[0]); if (Z.pond && dist2(x, z, Z.pond[0], Z.pond[1]) < Z.pond[2] - 1) c = C('#4fa6b8'); const o = (j * S + i) * 4; for (let k = 0; k < 3; k++) im.data[o + k] = Math.pow(c[k], 1 / 2.2) * 255 * l; im.data[o + 3] = 255; } cx.putImageData(im, 0, 0); this.map = cv;
+  },
+  village(Z, put, scatter, r) {
+    put(0, -13, 0, 1, g => Build.owlTree(g, r)); this.cols.push({ x: 0, z: -13, r: 4.3 });
+    for (const s of SHOPS) { const a = Math.atan2(-s.x, 9 - s.z); s.a = a; s.nx = s.x + Math.sin(a) * 3.6 + Math.cos(a) * 1.35; s.nz = s.z + Math.cos(a) * 3.6 - Math.sin(a) * 1.35; put(s.x, s.z, a, 1.08, g => Build.hut(g, r, s.roof[0], s.roof[1], s.sign)); this.cols.push({ x: s.x, z: s.z, r: 2.85 }); }
+    put(0, 9, .3, 1, g => Build.well(g, r), 1.5); put(-19, -11, .75, 1, g => Build.hut(g, r, '#6d4a72', '#b98fb0', 'leaf', .85), 2.5); put(-25, 12, 1.4, 1, g => Build.hut(g, r, '#a34f5a', '#e59a8c', 'bag', .8), 2.4);
+    put(-7.5, 15.5, 2.3, 1, g => Build.stall(g, r, '#d9573f'), 1.4); put(7.5, 15.5, -2.3, 1, g => Build.stall(g, r, '#3f7a8a'), 1.4);
+    for (const [x, z, a] of [[-3, 19, 0], [3, 19, PI], [-3, 29, 0], [3, 29, PI], [-8, 5, .5], [8, 5, 2.6], [-6, -5, 0], [7, -5, PI]]) put(x, z, a, 1, g => Prop.lamp(g), .3);
+    for (const [x, z, a, n] of [[23, -21, 0, 5], [23, -21, -PI / 2, 5], [30, -21, -PI / 2, 5], [23, -14, 0, 5]]) put(x, z, a, 1, g => Prop.fence(g, n)); this.cols.push({ x: 26.5, z: -17.5, r: 5 }); put(27, -16, 0, 1, g => { for (let i = 0; i < 3; i++) g.ball([i * .55, .3, (i % 2) * .4], [.25, .34, .25], b => Math.sin(b[1] * 9 + b[0] * 6) > .3 ? ['#e88f6a', '#6fa9a0', '#8a7ab8'][i] : '#fff4dc', 12); g.loft([[0, .02, 0, .1, .1], [.5, .02, .1, 1.1, .75]].map(p => p), 6, '#c9a14e', 1); });
+    scatter(46, 2.4, (x, z) => { const d = Math.hypot(x, z + 2); if (d < 25 || this.cols.some(c => dist2(x, z, c.x, c.z) < c.r + 2)) return false; put(x, z, r(TAU), r(.9, 1.6), g => r() < .72 ? Prop.tree(g, r, '#58924a', '#b5cc5f') : Prop.pine(g, r), .5); });
+    scatter(1100, .3, (x, z) => { if (this.cols.some(c => dist2(x, z, c.x, c.z) < c.r + .2)) return false; put(x, z, 0, 1, g => Prop.tuft(g, r, '#64883b', '#bccb6a', .36), 0, true); }); scatter(110, .3, (x, z) => { if (this.cols.some(c => dist2(x, z, c.x, c.z) < c.r + .2)) return false; put(x, z, 0, r(.9, 1.4), g => Prop.flower(g, r, ['#f3f0e2', '#f2b84c', '#e06a5a', '#a88ad0'][r(4) | 0]), 0, true); });
+    scatter(22, 1, (x, z) => { if (this.cols.some(c => dist2(x, z, c.x, c.z) < c.r + .8)) return false; put(x, z, r(TAU), r(.5, 1.1), g => r() < .5 ? Prop.rock(g, r, '#9b948a', .6, '#8aa35a') : Prop.mush(g, r), .4); });
+  },
+  field(Z, put, scatter, r) {
+    scatter(95, 2.5, (x, z) => { if (fbm(x * .05, z * .05 + 9) < .46) return false; put(x, z, r(TAU), r(1, 1.75), g => r() < .62 ? Prop.tree(g, r) : Prop.fern(g, r), .55); }); scatter(38, 2, (x, z) => put(x, z, r(TAU), r(.6, 1.7), g => Prop.rock(g, r, '#98938a', .8, '#7fa04a'), .8)); put(24, -28, .7, 1.4, g => Prop.bones(g)); for (let i = 0; i < 7; i++) this.cols.push({ x: 24 + Math.sin(.7) * i * 1, z: -28 + Math.cos(.7) * i * 1, r: .5 }); put(-34, 34, 2.2, 1.1, g => Prop.bones(g));
+    scatter(3200, .2, (x, z) => put(x, z, 0, r(1, 1.9), g => Prop.tuft(g, r, '#4f8436', '#a3c558'), 0, true)); scatter(330, .4, (x, z) => { const k = noise(x * .06, z * .06); put(x, z, 0, r(.9, 1.5), g => Prop.flower(g, r, k > .6 ? '#f7f2e4' : k > .45 ? '#f2b84c' : '#e0705a'), 0, true); }); scatter(30, 1, (x, z) => put(x, z, r(TAU), r(.6, 1.2), g => Prop.mush(g, r, r() < .5 ? '#d9573f' : '#c98a3a'), 0, true));
+    for (let i = 0; i < 46; i++) { const t = r(TAU), d = Z.pond[2] + r(-2.2, .6), x = Z.pond[0] + Math.cos(t) * d, z = Z.pond[1] + Math.sin(t) * d; put(x, z, 0, 1, g => { for (let k = 0; k < 4; k++) { const a = r(-.25, .25), b = r(-.25, .25); g.cyl([a, -.2, b], [a * 1.4, r(1, 1.5), b * 1.4], .022, .015, '#6f9a45', 4, .6); g.cyl([a * 1.4, 1.1, b * 1.4], [a * 1.45, 1.4, b * 1.45], .05, .05, '#8a5c38', 5, .7); } }, 0, true); }
+  },
+  mount(Z, put, scatter, r) {
+    scatter(75, 1.5, (x, z) => put(x, z, r(TAU), r(1, 2.8), g => Prop.rock(g, r, pick2(r, ['#a85f3f', '#b87a50', '#8c4a33']), .85), 1.1)); scatter(52, 1.6, (x, z) => put(x, z, r(TAU), r(.9, 1.5), g => Prop.pine(g, r, '#4a5a34', '#a08a3f'), .5)); scatter(14, 2, (x, z) => put(x, z, r(TAU), r(1.2, 2.1), g => { for (let i = 0; i < 5; i++) g.at(r(-.12, .12), i * 1.05, r(-.12, .12), r(TAU), 1, q => Prop.rock(q, r, i % 2 ? '#c98f5a' : '#a85f3f', 1.15 - i * .16)); }, 1.6));
+    scatter(1300, .3, (x, z) => put(x, z, 0, r(.8, 1.3), g => Prop.tuft(g, r, '#9a6a32', '#e2bd66', .4), 0, true)); scatter(60, .6, (x, z) => put(x, z, r(TAU), r(.7, 1.3), g => { for (let i = 0; i < 3; i++) g.at(r(-.25, .25), 0, r(-.25, .25), 0, 1, q => { q.ball([0, .3, 0], [.18, .36, .18], '#6d8b4a', 8); q.ball([0, .66, 0], .07, '#e0587a', 6); }); }, 0, true));
+    scatter(16, .8, (x, z) => put(x, z, 0, r(.8, 1.3), g => { g.cyl([0, -.2, 0], [0, .55, 0], .8, .35, '#5a3428', 9); g.cyl([0, .5, 0], [0, .57, 0], .3, .3, '#ff7a2a', 9, -1); }, .8)); put(20, 24, 1.1, 1.5, g => Prop.bones(g));
+  },
+  snow(Z, put, scatter, r) {
+    scatter(105, 2.4, (x, z) => put(x, z, r(TAU), r(1, 1.9), g => Prop.pine(g, r, '#345a5c', '#6f9a96', 1), .55)); scatter(42, 2, (x, z) => put(x, z, r(TAU), r(.7, 2), g => Prop.rock(g, r, '#7d8a99', .8, '#f3f8fc'), .9)); scatter(26, 1.6, (x, z) => put(x, z, r(TAU), r(.9, 1.7), g => Prop.crystal(g, r, pick2(r, ['#8fdcf2', '#a9b8f0', '#9fe8d8'])), .7)); scatter(380, .3, (x, z) => put(x, z, 0, r(.7, 1.1), g => Prop.tuft(g, r, '#9fb6c4', '#e6f0f5', .34), 0, true)); scatter(40, .5, (x, z) => put(x, z, r(TAU), r(.6, 1.4), g => { g.ball([0, .05, 0], [1, .4, .8], '#f3f8fc', 10); }, 0, true)); put(-20, -26, .4, 1.4, g => Prop.bones(g));
+  },
+  /** 현재 구역 분위기의 전투장 */
+  buildArena() {
+    if (this.arena) return; const Z = this.Z, r = seeded(Z.seed + 5), g = new Geo(), t = this.terrain(Z, 44, 44, arenaH), big = { field: (q) => r() < .6 ? Prop.tree(q, r) : Prop.fern(q, r), mount: q => r() < .5 ? Prop.rock(q, r, '#a85f3f', 1.3) : Prop.pine(q, r, '#4a5a34', '#a08a3f'), snow: q => r() < .7 ? Prop.pine(q, r, '#345a5c', '#6f9a96', 1) : Prop.crystal(q, r) }[Z.id];
+    for (let i = 0; i < 46; i++) { const a = r(TAU), d = r(13, 30), x = Math.cos(a) * d, z = Math.sin(a) * d; if (z > 8) continue; g.at(x, arenaH(x, z), z, r(TAU), r(1.1, 1.9), big); } const c = { field: ['#5c8f36', '#b6d566'], mount: ['#9a6a32', '#e2bd66'], snow: ['#9fb6c4', '#e6f0f5'] }[Z.id];
+    for (let i = 0; i < 330; i++) { const a = r(TAU), d = 3 + Math.sqrt(r()) * 13, x = Math.cos(a) * d, z = Math.sin(a) * d; g.at(x, arenaH(x, z), z, 0, 1, q => Z.id === 'field' && r() < .2 ? Prop.flower(q, r, pick2(r, ['#f7f2e4', '#f2b84c', '#e0705a'])) : Prop.tuft(q, r, c[0], c[1], .36)); } t.push({ m: g.mesh(), k: 0, x: 0, z: 0, r: 999, s: true }); this.arena = t;
+  },
+  draw(cam) {
+    const e = cam.eye, fx = cam.at[0] - e[0], fz = cam.at[2] - e[2], l = Math.hypot(fx, fz) || 1, far = this.Z.env.fr[1] + 4;
+    for (const c of this.battle ? this.arena : this.chunks) { const dx = c.x - e[0], dz = c.z - e[2], d = Math.hypot(dx, dz); if (c.r < 900 && (d - c.r > far || (d > c.r && (dx * fx + dz * fz) / l < -c.r))) continue; R.draw(c.m, IDM, null, c.k, c.s && d - c.r < 45); }
+    if (this.water && !this.battle) R.draw(this.water, IDM, null, 1, false);
+  },
+  /** 충돌을 반영해 이동한다 */
+  walk(o, dx, dz, rad = .4) {
+    const Z = this.Z, L = Z.half - 1.5; let x = clamp(o.x + dx, -L, L), z = clamp(o.z + dz, -L, L);
+    for (const c of this.cols) { const a = x - c.x, b = z - c.z, m = c.r + rad, d = a * a + b * b; if (d < m * m) { const q = Math.sqrt(d) || .01; x = c.x + a / q * m; z = c.z + b / q * m; } }
+    const h = groundH(Z, x, z), ok = (a, b, k) => k > -.95 && (k - o.y) / (Math.hypot(a - o.x, b - o.z) + .0001) < 1.7; const st = Math.hypot(x - o.x, z - o.z);
+    if (st < .0005) return 0; if (ok(x, z, h)) { o.x = x; o.z = z; } else { const hx = groundH(Z, x, o.z), hz = groundH(Z, o.x, z); if (Math.abs(x - o.x) > .001 && ok(x, o.z, hx)) o.x = x; else if (Math.abs(z - o.z) > .001 && ok(o.x, z, hz)) o.z = z; else return 0; } o.y = groundH(Z, o.x, o.z); return st;
+  }
+};
+const IDM = M4.id(); const pick2 = (r, a) => a[r(a.length) | 0];
+function arenaH(x, z) { const d = Math.hypot(x, z); return smooth(11, 34, d) * (fbm(x * .07 + 2, z * .07) * 9 + 1) * (z > 6 ? .25 : 1) + (noise(x * .4, z * .4) - .5) * .12; }

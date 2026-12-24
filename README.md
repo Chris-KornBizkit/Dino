@@ -1,0 +1,54 @@
+# 달깃 연대기 (v0.1)
+
+올빼미 마을에서 시작하는 오리지널 3D 턴제 공룡 육성 RPG입니다. 외부 게임 엔진이나 외부 그래픽·음원 파일을 쓰지 않습니다.
+
+## 바로 실행
+
+`www/index.html`을 최신 크롬·사파리·엣지로 엽니다. 글꼴만 인터넷에서 받으며, 연결이 없으면 기기 글꼴로 표시됩니다.
+
+## 조작
+
+| 동작 | 휴대폰 | PC |
+| --- | --- | --- |
+| 이동 | 화면 왼쪽 아래를 끌기 | WASD, 방향키 |
+| 시점 | 나머지 화면 끌기, 두 손가락 확대 | 마우스 끌기, 휠 |
+| 대화 | 노란 버튼 | E, 스페이스 |
+| 메뉴 | 메뉴 버튼 | Esc |
+
+## 앱으로 만들기
+
+Node.js가 필요하고, 안드로이드는 Android Studio, 아이폰은 Mac과 Xcode가 필요합니다.
+
+```bash
+npm install @capacitor/core@latest @capacitor/android@latest @capacitor/ios@latest
+npm install -D @capacitor/cli@latest
+npx cap add android      # 아이폰은 npx cap add ios
+npx cap sync
+npx cap open android     # Android Studio에서 실행 또는 AAB 만들기
+```
+
+출시 전에 `capacitor.config.json`의 `appId`를 본인 것으로 바꾸세요. 출시 후에는 바꿀 수 없습니다. 앱 아이콘 원본은 `www/icons/icon-1024.png`입니다.
+
+## 구조
+
+| 파일 | 역할 |
+| --- | --- |
+| `www/js/data.js` | 공룡 30종, 기술, 아이템, 임무, 성장·피해 계산식 |
+| `www/js/models.js` | 공룡·사람·건물 3D 모델과 동작 |
+| `www/js/world.js` | 마을과 세 필드의 지형, 충돌 |
+| `www/js/battle.js` | 턴제 전투와 길들이기 |
+| `www/js/ui.js` | 메뉴, 상점, 전투 명령 화면 |
+| `www/js/main.js` | 진행, 이동, 저장 |
+| `www/js/engine.js` | WebGL2 렌더러, 그림자, 파티클 |
+| `www/js/audio.js` | 효과음과 배경음 합성 |
+
+## 공룡 추가하기
+
+`data.js`의 `SP` 배열 **맨 뒤**에 한 줄을 추가합니다. 저장 데이터가 순서를 번호로 쓰므로 중간에 끼워 넣지 마세요.
+`g`는 `[공격, 방어, 순발, 체력]` 성장률이며 공·방·순 합은 4.5~5.3, 체력은 9.5~12로 맞춥니다.
+
+## 저장과 보안
+
+- 기기 안에 자동 저장하며 서버로 보내는 정보가 없습니다. 앱을 지우면 기록도 사라지므로 설정에서 저장 코드를 만들어 보관하세요.
+- 불러온 데이터는 허용된 값과 범위만 받아들이고, 이름은 HTML로 해석되지 않게 처리합니다.
+- 혼자 하는 게임 기준입니다. 순위표나 거래를 넣으려면 서버에서 값을 검증해야 합니다.

@@ -1,0 +1,119 @@
+'use strict';
+/* 게임 데이터와 계산식. 밸런스는 이 파일만 고치면 바뀐다 */
+const ELEM = { leaf: { n: '잎', c: '#4f9b3a', beats: 'rock' }, rock: { n: '돌', c: '#9a7850', beats: 'fire' }, fire: { n: '불', c: '#e2572b', beats: 'ice' }, ice: { n: '눈', c: '#3f97c9', beats: 'leaf' } };
+const elemMul = (a, d) => ELEM[a].beats === d ? 1.3 : ELEM[d].beats === a ? .78 : 1;
+
+/* 기술: pw 위력 · cost 기운 · t(대상) one/all/self/ally/party */
+const SKILLS = {
+  bite: { n: '깊이 물기', cost: 2, pw: 1.55, t: 'one', d: '한 마리를 강하게 문다' },
+  ram: { n: '들이받기', cost: 2, pw: 1.4, t: 'one', stun: .3, d: '30% 확률로 기절' },
+  tail: { n: '꼬리 휩쓸기', cost: 3, pw: .85, t: 'all', d: '적 전체 공격' },
+  swift: { n: '연속 할퀴기', cost: 2, pw: .6, hits: 3, t: 'one', d: '세 번 빠르게 공격' },
+  shell: { n: '단단해지기', cost: 2, t: 'self', buff: { def: 1.6 }, turns: 3, d: '방어력 상승 3턴' },
+  roar: { n: '우렁찬 포효', cost: 3, t: 'party', buff: { atk: 1.3 }, turns: 3, d: '아군 공격력 상승 3턴' },
+  gust: { n: '돌개바람', cost: 3, pw: .8, t: 'all', slow: .5, d: '적 전체 공격, 느려짐' },
+  ember: { n: '불씨 뿜기', cost: 3, pw: 1.35, t: 'one', burn: .7, d: '높은 확률로 화상' },
+  frost: { n: '서리 숨결', cost: 3, pw: .75, t: 'all', stun: .18, d: '적 전체 공격, 얼어붙음' },
+  quake: { n: '땅울림', cost: 4, pw: 1.15, t: 'all', stun: .15, d: '적 전체를 뒤흔든다' },
+  sprout: { n: '새잎 노래', cost: 3, t: 'party', heal: .24, d: '아군 전체 회복' },
+  crush: { n: '으스러뜨리기', cost: 4, pw: 2.3, t: 'one', d: '아주 강력한 일격' },
+  /* 사람 전용 */
+  h_wall: { n: '방패 세우기', cost: 2, t: 'party', buff: { def: 1.45 }, turns: 3, d: '아군 방어력 상승 3턴' },
+  h_pierce: { n: '꿰뚫는 창', cost: 2, pw: 1.7, t: 'one', d: '한 마리에게 큰 피해' },
+  h_lull: { n: '자장가', cost: 3, pw: .45, t: 'all', stun: .4, d: '적 전체를 재운다' },
+  h_herb: { n: '약초 뿌리기', cost: 2, t: 'party', heal: .3, d: '아군 전체 회복' },
+  h_rain: { n: '돌팔매 소나기', cost: 3, pw: .95, t: 'all', d: '적 전체 공격' }
+};
+
+/* 공룡 30종. g = [공격, 방어, 순발, 체력] 레벨당 성장률 (공·방·순 합 4.5~5.3, 체력 9.5~12) */
+const SP = [
+  { n: '풀콩이', z: 'field', e: 'leaf', g: [1.6, 1.7, 1.2, 10.4], sk: ['ram', 'sprout'], w: 10, b: 'quad', c: ['#7fae4c', '#e9e2b0', '#3e6d35'], pat: 'spot', s: .8, head: 'beak', frill: .55, d: '완두콩 냄새가 나는 온순한 초식 공룡. 겁이 나면 몸을 둥글게 만다.' },
+  { n: '졸랑이', z: 'field', e: 'leaf', g: [1.5, .9, 2.1, 9.5], sk: ['swift', 'gust'], w: 10, b: 'biped', c: ['#e0b13c', '#fbf0c9', '#7a4a1e'], pat: 'stripe', s: .66, head: 'maw', hl: .75, neck: 1.15, leg: 1.1, d: '누구든 뒤를 졸졸 따라다닌다. 발이 빨라 먼저 도착해 기다리기도 한다.' },
+  { n: '통통발', z: 'field', e: 'leaf', g: [1.3, 1.9, 1.3, 12], sk: ['tail', 'shell'], w: 9, b: 'quad', c: ['#6fa9a0', '#e5efd9', '#33665f'], pat: 'spot', s: .85, head: 'round', neckUp: .9, bulk: 1.05, d: '걸을 때마다 통통 소리가 난다. 체력 성장이 가장 뛰어난 종 가운데 하나.' },
+  { n: '박치돌', z: 'field', e: 'rock', g: [2.3, 1.5, .9, 10.2], sk: ['ram', 'crush'], w: 8, b: 'biped', c: ['#b57a4a', '#f0dcb4', '#5d3a26'], pat: 'saddle', s: .85, head: 'dome', d: '바위만 보면 머리를 박는다. 마을 돌담이 자주 무너지는 이유.' },
+  { n: '노을부리', z: 'field', e: 'fire', g: [1.5, 1.6, 1.5, 11], sk: ['ember', 'roar'], w: 8, b: 'biped', c: ['#d9734e', '#fbe0b8', '#8a2f3b'], pat: 'saddle', s: 1, head: 'duck', crest: 'tube', bulk: 1.1, d: '저녁이면 볏으로 나팔 소리를 낸다. 그 소리에 마을 등불이 켜진다.' },
+  { n: '깃사냥이', z: 'field', e: 'leaf', g: [2.3, .8, 1.8, 9.6], sk: ['swift', 'bite'], w: 6, b: 'biped', c: ['#3f7f6a', '#efe6c4', '#f08a32'], pat: 'stripe', s: .85, head: 'maw', feather: 1, claw: 1, leg: 1.1, d: '화려한 팔깃을 펼쳐 춤추다 순식간에 달려든다.' },
+  { n: '등잎이', z: 'field', e: 'leaf', g: [1.7, 2.3, .7, 11.4], sk: ['tail', 'sprout'], w: 7, b: 'quad', c: ['#8a9a45', '#f1e8bd', '#4c8a38'], pat: 'none', s: 1, head: 'beak', small: 1, plates: 'leaf', arch: 1, tailSpike: 1, d: '등에 난 잎판으로 햇볕을 모은다. 봄이면 잎판에 꽃이 핀다.' },
+  { n: '바람연', z: 'field', e: 'leaf', g: [1.7, .9, 2.2, 9.5], sk: ['gust', 'swift'], w: 6, b: 'flyer', c: ['#5b8fc0', '#f3eedb', '#f2c14e'], pat: 'none', s: .9, crest: 'fin', d: '바람을 타고 하루 종일 내려오지 않는다. 아이들이 연으로 착각한다.' },
+  { n: '세뿔장군', z: 'field', e: 'rock', g: [2, 2.3, .7, 11.2], sk: ['ram', 'shell'], w: 4, b: 'quad', c: ['#7d6a8e', '#e9dccb', '#d95d4a'], pat: 'none', s: 1.1, head: 'beak', frill: 1, horns: 3, bulk: 1.12, d: '무리의 맨 앞에 서는 우직한 대장. 물러서는 법을 모른다.' },
+  { n: '초록턱', z: 'field', e: 'leaf', g: [2.5, 1.5, 1.1, 11], sk: ['bite', 'roar', 'crush'], w: 1.5, b: 'biped', c: ['#4c7a3a', '#dfe3a6', '#20402a'], pat: 'stripe', s: 1.25, head: 'maw', hl: 1.35, bulk: 1.25, big: 1, brow: 1, d: '들판의 주인. 웃는 얼굴처럼 보이지만 웃는 것이 아니다.' },
+  { n: '자갈등', z: 'mount', e: 'rock', g: [1.3, 2.7, .6, 11.6], sk: ['shell', 'ram'], w: 10, b: 'quad', c: ['#a08a72', '#e4d5bb', '#6b594a'], pat: 'none', s: .82, head: 'beak', armor: 1, low: 1, d: '등에 자갈을 붙여 갑옷으로 쓴다. 비 오는 날이면 반짝거린다.' },
+  { n: '불씨꼬마', z: 'mount', e: 'fire', g: [2.1, .9, 1.7, 9.6], sk: ['ember', 'swift'], w: 10, b: 'biped', c: ['#e4622c', '#ffe0a0', '#7b1f1a'], pat: 'stripe', s: .7, head: 'maw', hl: .8, spikes: 1, glow: 1, d: '재채기를 하면 불꽃이 튄다. 추운 밤에 인기가 많다.' },
+  { n: '벼랑발톱', z: 'mount', e: 'rock', g: [2.4, .9, 1.6, 9.8], sk: ['swift', 'crush'], w: 7, b: 'biped', c: ['#8d8a94', '#e8dfd2', '#c4452f'], pat: 'saddle', s: .92, head: 'maw', claw: 1, spikes: 1, leg: 1.12, d: '깎아지른 절벽을 평지처럼 뛰어다닌다.' },
+  { n: '협곡나래', z: 'mount', e: 'fire', g: [1.9, .9, 2.1, 9.7], sk: ['gust', 'ember'], w: 7, b: 'flyer', c: ['#b8473a', '#f7d9a8', '#3b2630'], pat: 'none', s: 1, crest: 'long', d: '뜨거운 상승 기류를 타고 협곡을 순찰한다.' },
+  { n: '쇠뿔이', z: 'mount', e: 'rock', g: [2.2, 2, .7, 11], sk: ['ram', 'roar'], w: 7, b: 'quad', c: ['#c08a3e', '#f2e2b8', '#5a3b2a'], pat: 'saddle', s: 1.02, head: 'beak', frill: .85, horns: 1, frillSpike: 1, d: '콧등의 외뿔이 쇠처럼 단단하다. 해마다 바위에 갈아 날을 세운다.' },
+  { n: '돛바위', z: 'mount', e: 'rock', g: [2.4, 1.5, 1, 10.8], sk: ['bite', 'tail'], w: 5, b: 'biped', c: ['#5f7a86', '#e7dfca', '#d98a34'], pat: 'none', s: 1.12, head: 'maw', hl: 1.45, hh: .8, sail: 1, d: '등의 돛을 펼치면 멀리서는 바위산처럼 보인다.' },
+  { n: '망치꼬리', z: 'mount', e: 'rock', g: [1.8, 2.7, .5, 12], sk: ['shell', 'quake'], w: 4, b: 'quad', c: ['#756b5c', '#cfc0a2', '#b6552f'], pat: 'none', s: 1.08, head: 'beak', armor: 1, low: 1, club: 1, d: '방어 성장의 정점. 꼬리 한 번에 바위가 가루가 된다.' },
+  { n: '산울림', z: 'mount', e: 'leaf', g: [1.6, 2.3, .9, 12], sk: ['quake', 'sprout'], w: 4, b: 'quad', c: ['#6d8b5e', '#e3dfba', '#3f5a48'], pat: 'spot', s: 1.2, head: 'round', neckUp: 1.7, bulk: 1.05, d: '한 걸음마다 메아리가 세 번 돌아온다.' },
+  { n: '가시등', z: 'mount', e: 'fire', g: [2.1, 2, .8, 11.1], sk: ['tail', 'ember'], w: 6, b: 'quad', c: ['#a8412f', '#f0c98c', '#3a2226'], pat: 'none', s: 1, head: 'beak', small: 1, plates: 'spike', arch: 1, tailSpike: 1, d: '화가 나면 등가시가 벌겋게 달아오른다.' },
+  { n: '용암턱', z: 'mount', e: 'fire', g: [2.7, 1.6, .9, 11.4], sk: ['ember', 'bite', 'crush'], w: 1.2, b: 'biped', c: ['#4a2f33', '#ff9a3c', '#ff5a1f'], pat: 'crack', s: 1.35, head: 'maw', hl: 1.4, bulk: 1.32, big: 1, brow: 1, horns: 2, glow: 1, d: '산지의 주인. 숨을 쉴 때마다 목 안쪽이 용암처럼 빛난다.' },
+  { n: '눈송이', z: 'snow', e: 'ice', g: [1.4, 1.6, 1.7, 10.5], sk: ['frost', 'sprout'], w: 10, b: 'quad', c: ['#eaf1f6', '#ffffff', '#8fb6d6'], pat: 'spot', s: .78, head: 'beak', frill: .5, wool: 1, d: '온몸이 솜털로 덮였다. 눈밭에 누우면 아무도 찾지 못한다.' },
+  { n: '서리깃', z: 'snow', e: 'ice', g: [2.3, .9, 1.9, 9.8], sk: ['swift', 'frost'], w: 8, b: 'biped', c: ['#7fa8cf', '#f4f8fb', '#3b4f8f'], pat: 'stripe', s: .9, head: 'maw', feather: 1, claw: 1, leg: 1.1, d: '깃털 끝에 맺힌 서리가 달릴 때마다 방울 소리를 낸다.' },
+  { n: '빙글부리', z: 'snow', e: 'ice', g: [1.6, 1.8, 1.6, 11.2], sk: ['gust', 'roar'], w: 8, b: 'biped', c: ['#5f8fa3', '#eef4ee', '#e88f6a'], pat: 'saddle', s: 1, head: 'duck', crest: 'fan', bulk: 1.12, d: '얼음 위에서 빙글빙글 도는 것이 취미. 어지러움을 모른다.' },
+  { n: '고드름등', z: 'snow', e: 'ice', g: [1.9, 2.4, .7, 11.5], sk: ['tail', 'frost'], w: 7, b: 'quad', c: ['#556b8c', '#d9e6ee', '#9fe0f2'], pat: 'none', s: 1.02, head: 'beak', small: 1, plates: 'ice', arch: 1, tailSpike: 1, d: '등의 고드름은 여름에도 녹지 않는다.' },
+  { n: '털보뿔', z: 'snow', e: 'rock', g: [2.1, 2.3, .7, 11.7], sk: ['ram', 'shell'], w: 6, b: 'quad', c: ['#8a5f43', '#e9d3b4', '#4a3128'], pat: 'none', s: 1.1, head: 'beak', frill: .9, horns: 3, wool: 1, bulk: 1.12, d: '털이 눈을 가려 앞을 잘 못 본다. 그래서 일단 들이받는다.' },
+  { n: '하얀연', z: 'snow', e: 'ice', g: [1.9, 1, 2.3, 9.8], sk: ['gust', 'frost'], w: 6, b: 'flyer', c: ['#e6edf3', '#ffffff', '#5a78b8'], pat: 'none', s: 1.02, crest: 'fin', d: '눈보라 속을 소리 없이 난다. 순발력 성장이 가장 높다.' },
+  { n: '얼음망치', z: 'snow', e: 'ice', g: [1.9, 2.8, .5, 12], sk: ['shell', 'quake'], w: 4, b: 'quad', c: ['#6b8fae', '#e3eef4', '#c9f0fa'], pat: 'none', s: 1.1, head: 'beak', armor: 1, low: 1, club: 1, d: '얼음 갑옷 안쪽은 의외로 따뜻해 작은 동물이 숨어 산다.' },
+  { n: '달목이', z: 'snow', e: 'ice', g: [1.7, 2.1, 1.3, 12], sk: ['frost', 'sprout'], w: 3.5, b: 'quad', c: ['#54609c', '#dfe0f5', '#f5e39a'], pat: 'spot', s: 1.22, head: 'round', neckUp: 1.8, glow: 1, d: '긴 목에 달빛 무늬가 새겨져 밤길을 밝힌다.' },
+  { n: '눈보라턱', z: 'snow', e: 'ice', g: [2.6, 1.3, 1.4, 11], sk: ['bite', 'frost'], w: 3, b: 'biped', c: ['#cfdbe4', '#ffffff', '#46587a'], pat: 'stripe', s: 1.2, head: 'maw', hl: 1.3, bulk: 1.2, big: 1, brow: 1, wool: 1, d: '눈보라를 등에 업고 사냥한다. 발자국이 눈에 곧 덮인다.' },
+  { n: '오로라왕', z: 'snow', e: 'ice', g: [2.5, 1.6, 1.2, 12], sk: ['frost', 'roar', 'crush'], w: 1, b: 'biped', c: ['#2f3f78', '#b9f3e0', '#5fe0c0'], pat: 'crack', s: 1.4, head: 'maw', hl: 1.4, bulk: 1.28, big: 1, brow: 1, sail: 1, glow: 1, d: '설원의 주인. 등의 돛에 밤하늘의 오로라가 흐른다.' }
+].map((s, i) => ({ id: i, ...s }));
+
+const HERO = [
+  { id: 'bau', n: '바우', job: '방패꾼', g: [1.7, 2.3, .9, 12], sk: ['h_wall', 'ram'], wp: 'club', wn: '몽둥이', perk: '받는 피해 10% 감소', d: '산처럼 든든한 앞줄 지킴이', look: { skin: '#c98a5e', hair: '#2c2320', cloth: '#a5492f', fur: '#e8d9b8', trim: '#3d5a5a', hs: 'short', w: 1.2 } },
+  { id: 'narae', n: '나래', job: '창잡이', g: [2.5, 1.2, 1.4, 10.4], sk: ['h_pierce', 'bite'], wp: 'spear', wn: '창', perk: '치명타 확률 +10%', d: '한 점을 노리는 매서운 공격수', look: { skin: '#e8b48c', hair: '#8c3323', cloth: '#2f6f73', fur: '#f0e6d2', trim: '#e9a13a', hs: 'tail', w: .95 } },
+  { id: 'sori', n: '소리', job: '피리꾼', g: [1.6, 1.4, 1.9, 10], sk: ['h_lull', 'roar'], wp: 'flute', wn: '피리봉', perk: '길들이기 성공률 +25%', d: '공룡의 마음을 여는 연주자', look: { skin: '#f0c7a0', hair: '#3b3560', cloth: '#7a5aa0', fur: '#f5efe4', trim: '#f2c94c', hs: 'bob', w: .92 } },
+  { id: 'daon', n: '다온', job: '약초꾼', g: [1.4, 1.8, 1.6, 11.2], sk: ['h_herb', 'sprout'], wp: 'staff', wn: '지팡이', perk: '전투가 끝나면 체력 12% 회복', d: '오래 버티게 해 주는 치유사', look: { skin: '#a8714a', hair: '#e6d3a3', cloth: '#5f8f43', fur: '#efe3c6', trim: '#c95f7a', hs: 'braid', w: .95 } },
+  { id: 'solgae', n: '솔개', job: '돌팔매꾼', g: [2, 1.1, 2.2, 9.6], sk: ['h_rain', 'swift'], wp: 'sling', wn: '돌팔매', perk: '회피 확률 +8%', d: '가장 먼저 움직이는 날쌘 사냥꾼', look: { skin: '#d79c6f', hair: '#4e3a2a', cloth: '#c98a2c', fur: '#d8c8a8', trim: '#33485e', hs: 'spiky', w: .98 } }
+];
+
+const ITEMS = {
+  berry: { n: '붉은열매', p: 25, heal: 90, d: '체력 90 회복' }, honey: { n: '꿀뭉치', p: 95, heal: 300, d: '체력 300 회복' }, revive: { n: '되살이풀', p: 130, rev: .5, d: '쓰러진 아군을 절반 체력으로 일으킨다' },
+  reed: { n: '갈대피리', p: 18, tame: 1, d: '공룡을 길들인다' }, silver: { n: '은빛피리', p: 110, tame: 1.7, d: '길들이기 성공률 1.7배' }, feather: { n: '귀환깃털', p: 45, warp: 1, d: '올빼미 마을로 돌아간다' }
+};
+const GEAR = {
+  w1: { t: 'w', n: '부싯돌', v: 6, p: 90, lv: 1 }, w2: { t: 'w', n: '뿔날', v: 14, p: 380, lv: 7 }, w3: { t: 'w', n: '불돌', v: 26, p: 1300, lv: 15 }, w4: { t: 'w', n: '서릿날', v: 42, p: 3600, lv: 24 }, w5: { t: 'w', n: '달조각', v: 62, p: 8800, lv: 34 },
+  a1: { t: 'a', n: '가죽옷', v: 5, p: 80, lv: 1 }, a2: { t: 'a', n: '비늘조끼', v: 12, p: 350, lv: 7 }, a3: { t: 'a', n: '돌등갑옷', v: 23, p: 1200, lv: 15 }, a4: { t: 'a', n: '털보갑옷', v: 38, p: 3400, lv: 24 }, a5: { t: 'a', n: '달빛갑옷', v: 56, p: 8400, lv: 34 },
+  c1: { t: 'c', n: '깃털발찌', v: 5, p: 240, lv: 4 }, c2: { t: 'c', n: '바람발찌', v: 13, p: 1500, lv: 16 }, c3: { t: 'c', n: '오로라발찌', v: 25, p: 6000, lv: 30 }
+};
+const gearName = (id, hero) => GEAR[id].t === 'w' ? GEAR[id].n + ' ' + hero.wn : GEAR[id].n;
+const GSTAT = { w: '공격', a: '방어', c: '순발' };
+
+const QUESTS = [
+  { t: '촌장 해오름을 만나자', d: '큰 올빼미나무 앞의 촌장에게 말을 건다.', k: 'talk', n: 1, r: { gold: 100, reed: 5, berry: 5 } },
+  { t: '들판에서 세 번 이기기', d: '마을 입구를 나가 바람결 들판의 공룡과 겨룬다.', k: 'win', n: 3, r: { gold: 150, berry: 3 } },
+  { t: '첫 친구 길들이기', d: '체력을 줄인 뒤 피리로 공룡을 길들인다.', k: 'tame', n: 1, r: { gold: 200, reed: 5 } },
+  { t: '들판의 달조각', d: '들판 남쪽 끝에서 빛을 품은 초록턱을 달랜다. 권장 Lv 12', k: 'lord0', n: 1, r: { gold: 800, silver: 3, honey: 3 } },
+  { t: '산지의 식구들', d: '붉은턱 산지에서 공룡 5종을 만난다.', k: 'mount', n: 5, r: { gold: 900, honey: 4 } },
+  { t: '산지의 달조각', d: '산지 깊은 곳의 용암턱을 달랜다. 권장 Lv 24', k: 'lord1', n: 1, r: { gold: 2500, silver: 5, revive: 3 } },
+  { t: '열두 친구', d: '서로 다른 공룡 12종을 길들인다.', k: 'kinds', n: 12, r: { gold: 2500, silver: 5 } },
+  { t: '설원의 달조각', d: '흰숨 설원 끝의 오로라왕을 달랜다. 권장 Lv 36', k: 'lord2', n: 1, r: { gold: 8000, honey: 10 } }
+];
+const STORY = ['달이 아직 하나의 커다란 알이던 때,', '늙은 올빼미 한 마리가 밤마다 날개로 알을 덮어 주었습니다.', '사람과 공룡은 그 온기 아래 같은 꿈을 꾸고, 같은 말을 나누었지요.', '어느 겨울밤, 하늘이 길게 갈라졌습니다.', '달빛 세 조각이 떨어져 들판과 산과 설원에 박혔고,', '빛을 삼킨 공룡들은 친구의 얼굴을 잊어버렸습니다.', '올빼미는 마지막 숨으로 나무가 되어 작은 마을을 품었습니다.', '그리고 가장 어린 아이의 손에 뼈피리 하나를 쥐여 주었지요.', '“노래가 닿으면, 잊은 마음도 돌아온단다.”', '그 아이가 바로 당신입니다.'];
+
+/* ---- 성장·전투 계산 ---- */
+const MAXLV = 60;
+const needExp = l => Math.round(20 + l * l * 3.2 + l * 12);
+const baseStat = (g, l) => ({ atk: 6 + g[0] * 3 + g[0] * (l - 1), def: 5 + g[1] * 3 + g[1] * (l - 1), spd: 5 + g[2] * 3 + g[2] * (l - 1), hp: 36 + g[3] * 1.6 + g[3] * (l - 1) });
+/** 개체마다 성장률이 다르다. 공·방·순 합은 4.5~5.3, 체력은 9.5~12 범위를 벗어나지 않는다 */
+function rollGrowth(sp) {
+  const v = () => (Math.random() + Math.random() - 1) * .16; let g = sp.g.map((x, i) => i === 3 ? clamp(x + v() * 3, 9.5, 12) : Math.max(.3, x + v()));
+  const s = g[0] + g[1] + g[2], t = clamp(s, 4.5, 5.3); if (s !== t) { const d = (t - s) / 3; g = [g[0] + d, g[1] + d, g[2] + d, g[3]]; } return g.map(x => Math.round(x * 100) / 100);
+}
+function gradeOf(d) { const b = SP[d.sp].g, k = (d.g[0] + d.g[1] + d.g[2]) - (b[0] + b[1] + b[2]) + (d.g[3] - b[3]) * .3; return k > .16 ? 'S' : k > .05 ? 'A' : k > -.09 ? 'B' : 'C'; }
+let uid = 1;
+function makeDino(sp, lv, o = {}) { const d = { u: Date.now().toString(36) + (uid++).toString(36), sp, lv, exp: 0, g: rollGrowth(SP[sp]), nick: '', ...o }; d.hp = Math.round(baseStat(d.g, lv).hp); return d; }
+const dinoStat = d => { const s = baseStat(d.g, d.lv); for (const k in s) s[k] = Math.round(s[k]); return s; };
+const dinoSkills = d => SP[d.sp].sk.filter((_, i) => d.lv >= [1, 8, 18][i]);
+const dinoName = d => d.nick || SP[d.sp].n;
+function heroStat(p) { const h = HERO[p.hero], s = baseStat(h.g, p.lv), q = p.pts; s.atk += q.atk + (GEAR[p.eq.w]?.v || 0); s.def += q.def + (GEAR[p.eq.a]?.v || 0); s.spd += q.spd + (GEAR[p.eq.c]?.v || 0); s.hp += q.hp * 5; for (const k in s) s[k] = Math.round(s[k]); return s; }
+const heroSkills = p => HERO[p.hero].sk.filter((_, i) => p.lv >= [1, 10][i]);
+/** 경험치를 넣고 오른 레벨 수를 돌려준다 */
+function gainExp(o, n) { let up = 0; o.exp += n; while (o.lv < MAXLV && o.exp >= needExp(o.lv)) { o.exp -= needExp(o.lv); o.lv++; up++; } if (o.lv >= MAXLV) o.exp = 0; return up; }
+function calcDamage(a, d, pw) {
+  const A = a.st.atk * (a.buf.atk ? a.buf.atk.v : 1), D = d.st.def * (d.buf.def ? d.buf.def.v : 1) * (d.guard ? 2 : 1), e = elemMul(a.e, d.e), crit = Math.random() < .06 + clamp((a.st.spd - d.st.spd) / 600, 0, .12) + (a.crit || 0);
+  if (Math.random() < .03 + clamp((d.st.spd - a.st.spd) / 500, 0, .12) + (d.eva || 0)) return { v: 0, miss: true };
+  return { v: Math.max(1, Math.round(A * A / (A + D * .9) * 1.45 * pw * e * rand(.9, 1.1) * (crit ? 1.6 : 1) * (d.cut || 1))), crit, e };
+}
+const tameChance = (sp, lv, hpr, myLv, item, timing, perk) => clamp((.28 + Math.min(SP[sp].w, 10) * .035) * (1.25 - hpr) * ITEMS[item].tame * timing * perk * clamp(1 + (myLv - lv) * .04, .35, 1.3), .02, .96);
+const expFor = (lv, my) => Math.round((8 + lv * 6) * clamp(1 - (my - lv - 4) * .1, .15, 1));
