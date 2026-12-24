@@ -1,6 +1,6 @@
-# 달깃 연대기 (v0.2)
+# 달깃 연대기 (v0.3)
 
-올빼미 마을에서 시작하는 오리지널 3D 턴제 공룡 육성 RPG입니다. 외부 게임 엔진이나 외부 그래픽·음원 파일을 쓰지 않습니다.
+올빼미 마을에서 시작하는 오리지널 3D 턴제 공룡 육성 RPG입니다. 외부 게임 엔진, 외부 그래픽, 외부 음원을 쓰지 않습니다. 음악도 직접 작곡하고 합성했습니다.
 
 ## 바로 실행
 
@@ -43,11 +43,18 @@ npx cap open android     # Android Studio에서 실행 또는 AAB 만들기
 | `www/js/ui.js` | 메뉴, 상점, 전투 명령 화면 |
 | `www/js/main.js` | 진행, 이동, 저장 |
 | `www/js/engine.js` | WebGL2 렌더러, 그림자, 파티클 |
-| `www/js/audio.js` | 효과음과 배경음 합성 |
+| `www/js/audio.js` | 음악·효과음 재생 |
+| `www/js/textures.js` | 질감 그림 (자동 생성) |
+| `www/audio/*.js` | 음악 5곡과 효과음 (자동 생성) |
+| `tools/music.py`, `tools/textures.py` | 음악과 질감을 만드는 프로그램. Python, numpy, scipy, Pillow, ffmpeg 필요 |
 
 ## 단일 파일 만들기
 
 `python3 build.py`를 실행하면 `moonfeather.html` 하나로 합쳐집니다.
+
+## 무기 추가하기
+
+`data.js`의 `WTYPE`에 종류를 더하고, `SKILLS`에 기술을, `models.js`의 `weaponGeo`에 모양을 넣습니다. 재료 5단계는 자동으로 만들어집니다.
 
 ## 공룡 추가하기
 

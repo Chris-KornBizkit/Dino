@@ -1,17 +1,27 @@
 'use strict';
-/* 효과음과 배경음은 모두 실시간 합성(오리지널). 외부 음원 파일이 없다 */
+/* 음악과 효과음 재생. 소리 파일은 audio/*.js 에 있으며 필요한 곡만 그때 불러온다 */
+var AUD = window.AUD || {};
 const Snd = {
-  ctx: null, on: true, music: true, next: 0, step: 0, timer: 0, mood: 'village', prev: 4,
-  start() { if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { this.ctx = new A(); } catch (e) { return; } this.out = this.ctx.createGain(); this.out.gain.value = .5; this.out.connect(this.ctx.destination); this.next = this.ctx.currentTime + .1; this.timer = setInterval(() => this.tick(), 180); },
-  tone(f, t, l, type = 'sine', v = .2, to) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + l); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + l); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + l + .03); o.onended = () => { o.disconnect(); g.disconnect(); }; },
-  noise(t, l, v, fr) { const c = this.ctx; if (!this.nb) { this.nb = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; f.type = 'bandpass'; f.frequency.value = fr; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + l); s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random() * .5, l); s.onended = () => { s.disconnect(); f.disconnect(); g.disconnect(); }; },
-  play(n) {
-    if (!this.ctx || !this.on) return; const t = this.ctx.currentTime, T = (...a) => this.tone(...a);
-    ({ tap: () => T(520, t, .07, 'triangle', .12, 700), hit: () => { this.noise(t, .16, .5, 700); T(150, t, .15, 'square', .12, 60); }, crit: () => { this.noise(t, .25, .7, 1200); T(220, t, .25, 'sawtooth', .16, 50); }, miss: () => this.noise(t, .12, .18, 2600), skill: () => { T(300, t, .3, 'sawtooth', .08, 900); this.noise(t + .1, .3, .25, 1500); }, heal: () => [523, 659, 880].forEach((f, i) => T(f, t + i * .08, .35, 'sine', .15)), buff: () => [330, 440].forEach((f, i) => T(f, t + i * .09, .3, 'triangle', .16)), flute: () => [587, 698, 880, 784].forEach((f, i) => T(f, t + i * .17, .3, 'sine', .2)), tame: () => [523, 659, 784, 1046, 1318].forEach((f, i) => T(f, t + i * .1, .45, 'triangle', .17)), fail: () => [392, 330, 262].forEach((f, i) => T(f, t + i * .13, .28, 'triangle', .15)), win: () => [440, 554, 659, 880, 659, 880].forEach((f, i) => T(f, t + i * .12, .35, 'triangle', .17)), up: () => [659, 784, 988, 1318].forEach((f, i) => T(f, t + i * .08, .4, 'sine', .18)), coin: () => { T(1200, t, .08, 'square', .06); T(1700, t + .07, .18, 'square', .06); }, start: () => { T(120, t, .5, 'sawtooth', .14, 320); this.noise(t, .4, .3, 400); }, step: () => this.noise(t, .05, .05, 500) }[n] || (() => { }))();
+  ctx: null, on: true, music: true, mood: 'village', cur: null, bufs: new Map(), pos: {}, busy: '', fail: {},
+  start() {
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { }); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { this.ctx = new A(); } catch (e) { return; }
+    const c = this.ctx; this.out = c.createDynamicsCompressor(); this.out.threshold.value = -12; this.out.ratio.value = 4; this.out.connect(c.destination); this.fxg = c.createGain(); this.fxg.gain.value = .8; this.fxg.connect(this.out); this.mg = c.createGain(); this.mg.gain.value = .5; this.mg.connect(this.out);
+    this.load('sfx').then(b => { this.sfx = b; }).catch(e => console.warn('[audio]', e)); this.timer = setInterval(() => this.tick(), 200); this.tick();
   },
+  /** 소리 파일(script)을 붙여 읽고 디코딩한다 */
+  async load(k) {
+    if (!AUD[k]) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `audio/${k}.js`; s.onload = () => { s.remove(); ok(); }; s.onerror = () => { s.remove(); no(new Error('소리 파일 없음: ' + k)); }; document.head.append(s); });
+    const b = atob(AUD[k]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, d = k === 'sfx' ? this.ctx : new O(2, 1, 32000); return new Promise((ok, no) => { const p = d.decodeAudioData(a.buffer, ok, no); if (p && p.catch) p.catch(no); });
+  },
+  play(n, vol = 1, rate = 1) { if (!this.ctx || !this.on || !this.sfx || document.hidden) return; const i = AUD.idx[n === 'skill' ? 'cast' : n]; if (!i) return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.sfx; s.playbackRate.value = rate * (n === 'step' || n === 'hit' || n === 'stomp' ? rand(.88, 1.12) : 1); g.gain.value = vol; s.connect(g); g.connect(this.fxg); s.start(0, i[0], i[1]); s.onended = () => { s.disconnect(); g.disconnect(); }; },
+  stopCur(f = 1.1) { const q = this.cur; if (!q) return; this.cur = null; const c = this.ctx, t = c.currentTime; this.pos[q.k] = (t - q.t0) % q.len; q.g.gain.cancelScheduledValues(t); q.g.gain.setValueAtTime(q.g.gain.value, t); q.g.gain.linearRampToValueAtTime(0, t + f); setTimeout(() => { for (const s of q.src) try { s.stop(); s.disconnect(); } catch (e) { } q.g.disconnect(); }, f * 1000 + 200); },
+  /** 곡 끝의 여운이 다음 반복의 시작과 겹치도록 이어 붙여 끊김 없이 반복한다 */
   tick() {
-    const c = this.ctx; if (!c || !this.on || !this.music || document.hidden) { if (c) this.next = c.currentTime + .1; return; }
-    const M = { village: [220, [0, 2, 4, 7, 9], .36, 'triangle'], field: [246.9, [0, 2, 4, 7, 9], .3, 'triangle'], mount: [196, [0, 3, 5, 7, 10], .34, 'triangle'], snow: [261.6, [0, 2, 3, 7, 8], .46, 'sine'], battle: [165, [0, 3, 5, 7, 10], .2, 'square'] }[this.mood];
-    while (this.next < c.currentTime + .5) { const [b, sc, beat, ty] = M, s = this.step++, hz = d => b * Math.pow(2, (sc[(d % 5 + 5) % 5] + 12 * Math.floor(d / 5)) / 12), bt = this.mood === 'battle'; if (Math.random() < (s % 4 === 0 ? .92 : .5)) { this.prev = clamp(this.prev + (Math.random() * 5 - 2.5 | 0), 0, 11); this.tone(hz(this.prev), this.next, beat * 2.4, ty, bt ? .035 : .06); } if (s % 8 === 0) this.tone(hz([0, 2, 3, 1][(s / 8 | 0) % 4]) / 2, this.next, beat * 7, 'sine', .1); if (bt ? s % 2 === 0 : s % 8 === 4) this.noise(this.next, .08, bt ? .12 : .05, s % 4 === 0 ? 180 : 420); this.next += beat; }
-  }
+    const c = this.ctx; if (!c) return; if (!this.on2()) { this.stopCur(.3); return; } const k = this.mood, q = this.cur;
+    if (q && q.k === k) { if (c.currentTime > q.next - 1) { this.loop(q, q.next, 0); q.next += q.len; if (q.src.length > 3) q.src.shift(); } return; }
+    if (this.busy === k || this.fail[k] > 2) return; const b = this.bufs.get(k); if (!b) { this.busy = k; this.load(k).then(b => { this.bufs.set(k, b); for (const x of this.bufs.keys()) if (this.bufs.size > 2 && x !== k && x !== 'battle') this.bufs.delete(x); }).catch(e => { this.fail[k] = (this.fail[k] || 0) + 1; console.warn('[audio]', e); }).then(() => { this.busy = ''; }); return; }
+    this.stopCur(); const g = c.createGain(), len = AUD['len_' + k] || b.duration, off = k === 'battle' ? 0 : (this.pos[k] || 0), t = c.currentTime + .06; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + (k === 'battle' ? .15 : 1.4)); g.connect(this.mg); const n = this.cur = { k, g, len, src: [], buf: b, t0: t - off, next: t - off + len }; this.loop(n, t, off);
+  },
+  on2() { return this.music && !document.hidden; },
+  loop(q, t, off) { const s = this.ctx.createBufferSource(); s.buffer = q.buf; s.connect(q.g); s.start(t, off); q.src.push(s); }
 };
