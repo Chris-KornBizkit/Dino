@@ -1,6 +1,6 @@
 """달깃 연대기 음악·효과음 제작기. 모든 악기 소리를 직접 합성하고 모든 곡은 이 게임을 위해 새로 썼다.
 사용: python3 tools/music.py  →  www/audio/*.js"""
-import numpy as np, subprocess, base64, sys, pathlib
+import numpy as np, subprocess, base64, sys, pathlib, tempfile, os
 from scipy.signal import lfilter, butter, fftconvolve, sosfilt
 SR = 44100; rng = np.random.default_rng(7); OUT = pathlib.Path(__file__).parent.parent / 'www/audio'; OUT.mkdir(exist_ok=True)
 hz = lambda m: 440 * 2 ** ((m - 69) / 12)
@@ -149,6 +149,7 @@ def battle():
     return m, m.done(1.6, .7)
 
 def enc(y, br, f):
+    f = os.path.join(tempfile.gettempdir(), 'moonfeather_' + os.path.basename(f))
     p = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', str(y.shape[0]), '-i', '-', '-c:a', 'libmp3lame', '-b:a', br, f], input=(np.clip(y, -1, 1).T * 32767).astype('<i2').tobytes()); assert p.returncode == 0; return base64.b64encode(open(f, 'rb').read()).decode()
 
 def sfx():
@@ -176,6 +177,6 @@ def sfx():
 if __name__ == '__main__':
     import json; pick = sys.argv[1:] or ['village', 'field', 'mount', 'snow', 'battle', 'sfx']
     for k in pick:
-        if k == 'sfx': y, idx = sfx(); (OUT / 'sfx.js').write_text(f"AUD.idx={json.dumps(idx)};AUD.sfx='{enc(y, '96k', '/tmp/sfx.mp3')}';\n")
-        else: m, y = globals()[k](); (OUT / f'{k}.js').write_text(f"AUD.len_{k}={m.len:.6f};AUD.{k}='{enc(y, '112k', f'/tmp/{k}.mp3')}';\n")
+        if k == 'sfx': y, idx = sfx(); (OUT / 'sfx.js').write_text(f"AUD.idx={json.dumps(idx)};AUD.sfx='{enc(y, '96k', 'sfx.mp3')}';\n")
+        else: m, y = globals()[k](); (OUT / f'{k}.js').write_text(f"AUD.len_{k}={m.len:.6f};AUD.{k}='{enc(y, '112k', f'{k}.mp3')}';\n")
         rms = np.sqrt((y ** 2).mean()); print(k, f'{y.shape[1] / SR:.1f}s rms {rms:.3f} peak {np.abs(y).max():.2f}', (OUT / f'{k}.js').stat().st_size // 1024, 'KB', flush=True)

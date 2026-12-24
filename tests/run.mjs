@@ -1,0 +1,71 @@
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [balance]
+//   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
+//   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
+//   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
+//   balance 무기별 승률 (오래 걸림)
+import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
+import { serve } from '../scripts/serve.mjs';
+
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck'];
+const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
+const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
+
+/** 화면을 자동으로 돌리지 않는(__manual) 상태로 게임을 연다 */
+async function open(save) {
+  const cx = await br.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true }), p = await cx.newPage(), err = [];
+  p.on('pageerror', e => err.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_')) err.push(m.text()); });
+  await p.route('**/fonts.googleapis.com/**', r => r.abort());
+  await p.addInitScript(s => { window.__manual = 1; if (s && !localStorage.getItem('moonfeather.save.v1')) localStorage.setItem('moonfeather.save.v1', s); }, save || '');
+  await p.goto(URL0); await p.waitForFunction(() => !document.querySelector('#title').hidden, null, { timeout: 60000 });
+  /* 그리기를 건너뛰고 게임 시간만 흘려보낸다 */
+  const step = (n = 1, dt = .04) => p.evaluate(async ([n, dt]) => { const o = R.render; R.render = function (c) { this.resize(); this.camera(c, this.W, this.H); }; try { for (let i = 0; i < n; i++) { R.time += dt; R.n = 0; Game.update(dt); for (let k = 0; k < 8; k++) await 0; if (i % 10 === 0) await new Promise(q => setTimeout(q)); } } finally { R.render = o; } }, [n, dt]);
+  const until = async (f, m = 200) => { for (let i = 0; i < m; i++) { if (await p.evaluate(f)) return true; await step(3); } return false; };
+  return { p, err, step, until, close: () => cx.close() };
+}
+
+const T = {
+  async save() {
+    const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save));
+    const r = await g.p.evaluate(() => ({ s: Game.saved, hero: heroStat(Game.saved), team: Game.saved.team.map(dinoStat), again: Game.sanitize(JSON.parse(JSON.stringify(Game.saved))) }));
+    for (const k of ['hero', 'name', 'lv', 'exp', 'hp', 'pts', 'free', 'gold', 'bank', 'eq', 'gear', 'team', 'ranch', 'dex', 'quest', 'stats', 'lords', 'zone', 'pos']) ok(JSON.stringify(sort(r.s[k])) === JSON.stringify(sort(fx.save[k])), '저장 항목 ' + k);
+    for (const k in fx.save.bag) ok(r.s.bag[k] === fx.save.bag[k], '가방 ' + k);
+    ok(JSON.stringify(r.hero) === JSON.stringify(fx.hero), '주인공 능력치'); ok(JSON.stringify(r.team) === JSON.stringify(fx.team), '공룡 능력치'); ok(JSON.stringify(r.again) === JSON.stringify(r.s), '다시 저장해도 같음');
+    await g.p.click('#cont'); await g.step(10); const c = await g.p.evaluate(() => { const c = Game.export(); return [Game.import(c)?.lv, Game.import('MF1.zzz'), World.id]; }); ok(c[0] === 10 && c[1] === null, '저장 코드 내보내기·불러오기'); ok(c[2] === 'field', '저장한 지역에서 이어하기'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async play() {
+    const g = await open(), { p, step, until } = g; await p.click('#newG'); await step(2); await p.click('[data-a=skip]'); await step(5); await p.click('[data-a=begin]'); await step(5); await p.click('#quest');
+    ok(await until(() => !document.querySelector('#talk').hidden), '임무 칸으로 촌장까지 자동 이동'); await p.click('[data-a=talkOk]'); ok(await p.evaluate(() => Game.p.team.length === 1), '첫 공룡 받기');
+    await p.evaluate(() => { World.load('field'); Game.enter('field', [0, -50, 0]); Game.p.lv = 16; Game.p.opt.notime = true; });
+    for (const k of await p.evaluate(() => Object.keys(WTYPE))) {
+      await p.evaluate(k => { Game.p.eq.w = 'w3-' + k; Game.dress(); Game.healAll(); Game.startBattle({ sp: 3, lv: 3 }); Battle.units.forEach(u => { if (u.foe) u.st.hp = u.hp = 900; u.ct = u.hero ? 0 : 9999; }); }, k);
+      let hit = 0; const acts = ['atk', ...await p.evaluate(() => Battle.units[0].sk.filter(s => /^[wm]_/.test(s)))];
+      for (const a of acts) { if (!await until(() => !!UI.cmdDone)) break; const b = await foeHp(p); await p.evaluate(a => { const u = Battle.act; u.en = 6; Battle.units.forEach(x => { if (x !== u) x.ct = 9999; }); UI.cmdDone({ k: a, tg: Battle.E()[0] }); }, a); await step(5); await until(() => !!UI.cmdDone); if (await foeHp(p) < b || a === 'w_flute') hit++; }
+      ok(hit >= acts.length - 1, '무기 ' + k, `(${hit}/${acts.length} 적중)`); /* 빗나감 한 번은 허용 */ await quit(p);
+    }
+    await p.evaluate(() => { Game.healAll(); Game.p.bag.reed = 99; Game.startBattle({ sp: 0, lv: 2 }); Battle.E().forEach(u => { u.hp = 1; }); });
+    for (let i = 0; i < 40 && !await p.evaluate(() => Game.p.stats.tame > 0); i++) { await until(() => !!UI.cmdDone); await p.evaluate(() => UI.cmdDone(Battle.act.hero ? { k: 'tame', it: 'reed', tg: Battle.E()[0] } : { k: 'guard' })); await step(3); if (await p.evaluate(() => !!UI.tameT)) await p.click('[data-a=blow]'); await step(35); } ok(await p.evaluate(() => Game.p.stats.tame > 0), '피리로 길들이기'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async stuck() {
+    const g = await open(); const r = await g.p.evaluate(async () => {
+      const out = [], rr = R.render, go = Game.go; Game.p = Game.fresh(1, 't'); Game.p.hp = 80; Game.p.meet = 2; Game.p.stats.talk = 1; Game.p.quest = 3; Game.p.team = [makeDino(8, 5)]; R.render = () => { }; Game.go = () => { };
+      for (const z of ['field', 'mount', 'snow']) { World.load(z); Game.enter(z, ZONES[z].spawn); let seen = 0, stuck = 0; const S = ZONES[z].spawn, L = World.Z.lord;
+        for (let k = 0; k < 4; k++) { const c = []; World.reach.forEach((v, i) => v && c.push(i)); const q = pick(c); Game.pc.x = World.navP(q % World.nn); Game.pc.z = World.navP(q / World.nn | 0); Game.pc.y = groundH(World.Z, Game.pc.x, Game.pc.z); Game.wild = Game.wild.filter(w => w.lord); for (let i = 0; i < 9; i++) Game.spawn(true); const M = Game.wild.filter(w => !w.lord).map(w => ({ w, x: w.x, z: w.z, far: 0 })); for (let t = 0; t < 1000; t++) { R.n = 0; Game.update(.05); for (const m of M) m.far = Math.max(m.far, dist2(m.w.x, m.w.z, m.x, m.z)); } for (const m of M) if (Game.wild.includes(m.w)) { seen++; if (m.far < 2.5) stuck++; } await new Promise(r => setTimeout(r)); }
+        out.push({ z, seen, stuck, exits: World.Z.exits.every(e => World.path(S[0], S[1], e.x, e.z)) && !!World.path(S[0], S[1], L.x, L.z) }); }
+      R.render = rr; Game.go = go; return out;
+    }); for (const o of r) { ok(!o.stuck, `${o.z}: 갇힌 공룡 ${o.stuck} / ${o.seen}`); ok(o.exits, `${o.z}: 출입구와 우두머리까지 길 있음`); } ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async balance() {
+    const g = await open(), r = await g.p.evaluate(async () => {
+      UI.battleResult = async l => { window.LG = l; }; for (const k of ['battleTags', 'pop', 'banner', 'toast', 'battleOrder', 'talk', 'bond', 'rideBtn']) UI[k] = () => { }; drawModel = () => { }; animate = () => { }; Game.go = async () => { }; World.load('field'); World.load = id => { World.Z = ZONES[id]; World.Z.id = World.id = id; }; World.buildArena = () => { };
+      const fight = async w => { Game.startBattle(w); let n = 0; while (Battle.on && n++ < 9000) { for (const w of Battle.waits.splice(0)) { w.fn && w.fn(1); w.r(); } for (let i = 0; i < 14; i++) await 0; if (n % 50 === 0) await new Promise(r => setTimeout(r)); } return LG.res === 'win'; }, out = [];
+      for (const k in WTYPE) { const row = [WTYPE[k].n]; for (const [lv, z, sp, i, t] of [[13, 'field', 9, 0, 2], [25, 'mount', 19, 1, 4], [37, 'snow', 29, 2, 5]]) { World.load(z); let w = 0; for (let r = 0; r < 10; r++) { const p = Game.p = Game.fresh(1, 't'); Object.assign(p, { lv, quest: 8, ended: true, pts: { atk: lv, def: lv - 2, spd: 0, hp: 0 }, eq: { w: `w${t}-${k}`, a: 'a' + t, c: null } }); p.stats.talk = 1; p.opt.auto = true; p.team = [0, 1, 2].map(() => makeDino(pick(SP.filter(s => s.z === z && s.w > 4)).id, lv - 1)); Game.healAll(); Game.st = 'play'; Object.assign(Game, { pc: { x: 0, z: 0, y: 0, ry: 0 }, npcs: [], pens: [], wild: [] }); if (await fight({ sp, lv: World.Z.lord.lv, lord: { i, ...World.Z.lord } })) w++; } row.push(w); } out.push(row); } return out;
+    }); for (const [n, ...w] of r) ok(w.every(x => x >= 5), `${n}: 우두머리 승률 ${w.map(x => x * 10 + '%').join(' / ')}`); await g.close();
+  }
+};
+const sort = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map(k => [k, sort(o[k])])) : Array.isArray(o) ? o.map(sort) : o;
+const foeHp = p => p.evaluate(() => Battle.units.filter(u => u.foe).reduce((a, u) => a + u.hp, 0));
+const quit = p => p.evaluate(() => { Battle.waits.length = 0; Battle.done = 'x'; Battle.close(); UI.cmdDone = null; });
+try { for (const k of want) { if (!T[k]) { console.error('없는 검사:', k); bad++; continue; } console.log(`[${k}]`); await T[k](); } } catch (e) { bad++; console.error(e); } finally { await br.close(); srv.close(); }
+console.log(bad ? `\n실패 ${bad}건` : '\n모두 통과'); process.exit(bad ? 1 : 0);

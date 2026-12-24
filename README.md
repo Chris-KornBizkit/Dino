@@ -1,10 +1,12 @@
-# 달깃 연대기 (v0.3)
+# 달깃 연대기 (v0.3.1)
 
 올빼미 마을에서 시작하는 오리지널 3D 턴제 공룡 육성 RPG입니다. 외부 게임 엔진, 외부 그래픽, 외부 음원을 쓰지 않습니다. 음악도 직접 작곡하고 합성했습니다.
 
 ## 바로 실행
 
-`www/index.html`을 최신 크롬·사파리·엣지로 엽니다. 글꼴만 인터넷에서 받으며, 연결이 없으면 기기 글꼴로 표시됩니다.
+Node.js 20 이상에서 `npm run dev`를 실행하고 http://localhost:5173 을 엽니다. 설치할 패키지는 없습니다.
+
+개발을 이어받는 경우 [인수인계 문서](docs/HANDOFF.md)를 먼저 읽으세요.
 
 ## 조작
 
@@ -48,9 +50,9 @@ npx cap open android     # Android Studio에서 실행 또는 AAB 만들기
 | `www/audio/*.js` | 음악 5곡과 효과음 (자동 생성) |
 | `tools/music.py`, `tools/textures.py` | 음악과 질감을 만드는 프로그램. Python, numpy, scipy, Pillow, ffmpeg 필요 |
 
-## 단일 파일 만들기
+## 검사와 배포물
 
-`python3 build.py`를 실행하면 `moonfeather.html` 하나로 합쳐집니다.
+`npm test`로 검사하고 `npm run build`로 `dist/`에 배포물을 만듭니다.
 
 ## 무기 추가하기
 
