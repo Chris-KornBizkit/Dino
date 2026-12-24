@@ -1,6 +1,6 @@
 'use strict';
 /* 파일을 고쳐 배포할 때마다 버전 숫자를 올린다 */
-const V = 'moonfeather-1';
+const V = 'moonfeather-2';
 const FILES = ['./', 'index.html', 'css/style.css', 'pwa.js', 'manifest.json', 'icons/icon-192.png', ...['engine', 'data', 'models', 'world', 'audio', 'battle', 'ui', 'main'].map(n => `js/${n}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));

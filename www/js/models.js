@@ -2,11 +2,11 @@
 /* 모든 모델은 코드로 직접 디자인한 오리지널 형상이다 */
 const TPL = new Map();
 const horn = (g, p, d, len, r, col, bend = 0, k) => g.loft([0, .35, .7, 1].map(t => [p[0] + d[0] * len * t, p[1] + d[1] * len * t + bend * t * t * len, p[2] + d[2] * len * t, r * (1 - t) + .004, r * (1 - t) + .004]), 6, col, 2, Math.abs(d[0]) > .8 ? [0, 0, 1] : [1, 0, 0]);
+/** 작고 깊은 파충류 눈: 어두운 눈두덩, 홍채, 세로 동공 */
 const eyeAt = (g, x, y, z, r, iris, brow) => {
-  for (const s of [-1, 1]) {
-    g.ball([s * x, y, z], [r * .7, r, r], '#fdfbf2', 10); g.ball([s * (x + r * .38), y, z + r * .2], [r * .5, r * .76, r * .72], iris, 9);
-    g.ball([s * (x + r * .56), y, z + r * .27], [r * .42, r * .52, r * .48], '#14110f', 8); g.ball([s * (x + r * .9), y + r * .3, z + r * .45], r * .17, '#ffffff', 6, -1);
-    if (brow) g.loft([[s * (x + r * .1), y + r * 1.25, z - r * .9, r * .3, r * .25], [s * (x + r * .5), y + r * .95, z + r * .3, r * .4, r * .3], [s * (x + r * .2), y + r * .5, z + r * 1.4, r * .2, r * .15]], 6, brow, 3);
+  r *= .66; for (const s of [-1, 1]) {
+    g.ball([s * x, y, z], [r * .95, r * 1.25, r * 1.5], '#2a211b', 9); g.ball([s * (x + r * .42), y, z + r * .12], [r * .72, r * .82, r * .88], iris, 10, -.25); g.ball([s * (x + r * .86), y, z + r * .16], [r * .34, r * .62, r * .2], '#0b0908', 7); g.ball([s * (x + r * 1.1), y + r * .34, z + r * .34], r * .13, '#ffffff', 5, -1);
+    g.loft([[s * (x - r * .1), y + r * .9, z - r * 1.8, r * .4, r * .3], [s * (x + r * .55), y + r * 1.1, z, r * .62, r * .42], [s * (x + r * .25), y + r * .5, z + r * 1.9, r * .3, r * .22]], 6, brow || '#3a2f26', 3);
   }
 };
 /** 등선(spine)의 t 지점 윗면 좌표 */
@@ -15,7 +15,7 @@ const leafPlate = (g, x, y, z, w, h, col, lean, k) => g.at(x, y, z, 0, 1, q => q
 
 function dinoTemplate(id) {
   if (TPL.has(id)) return TPL.get(id);
-  const sp = SP[id], [c1, c2, c3] = sp.c, bk = sp.bulk || 1, glow = sp.glow ? -.85 : 0;
+  const sp = SP[id], [c1, c2, c3] = sp.c.map((h, i) => { const c = C(h), l = c[0] * .3 + c[1] * .59 + c[2] * .11, k = i === 2 ? .82 : .6, d = i === 1 ? .72 : i ? .85 : .72; return c.map(v => (l + (v - l) * k) * d); }), bk = sp.bulk || 1, glow = sp.glow ? -.85 : 0;
   const skin = (t, a, p) => {
     if (a < -.42) return c2; const e = smooth(-.42, -.12, a); let c = mix(c2, c1, e);
     if (sp.pat === 'stripe' && a > .05 && Math.sin(p[2] * 13 + Math.abs(p[0]) * 3) > .38) c = mix(c, c3, .8);
@@ -61,13 +61,13 @@ function dinoTemplate(id) {
   if (sp.feather) { for (let i = 0; i < 9; i++) { const a = (i - 4) * .16; G.at(0, spine[0][1] - .02, -1.75, a, 1, q => q.loft([[0, 0, 0, .05, .02], [0, .03, -.35, .1, .018], [0, .02, -.72, .02, .01]], 6, t => t > .7 ? c3 : t > .5 ? c2 : c1, 3)); } }
 
   /* 머리 */
-  const hs = (sp.small ? .7 : 1) * (quad && !sp.neckUp ? 1.08 : 1), T = sp.head, big = sp.big ? 1.16 : 1; let jawP = [0, -.09, .05];
+  const hs = (sp.small ? .7 : 1) * (quad && !sp.neckUp ? .96 : .94), T = sp.head, big = sp.big ? 1.16 : 1; let jawP = [0, -.09, .05];
   const beakC = mix(c3, '#2a201a', .3), dark = mix(c1, '#1a1210', .55);
   if (T === 'maw') {
     const L = .72 * (sp.hl || 1), W = .235 * big, h = .235 * big * (sp.hh || 1); jawP = [0, -h * .45, .02];
     H.loft([[0, 0, -.2, W * .8, h * .85], [0, .05, .06, W, h], [0, .05, L * .38, W * .82, h * .72], [0, .0, L * .76, W * .6, h * .5], [0, -.03, L * .97, W * .42, h * .33], [0, -.05, L + .03, .02, .02]], 12, (t, a, p) => a < -.55 ? '#8c3a3a' : skin(t, Math.max(a, -.1), p), 4);
     J.loft([[0, -.03, -.1, W * .7, h * .3], [0, -.06, L * .3, W * .72, h * .26], [0, -.05, L * .7, W * .52, h * .2], [0, -.02, L * .94, .02, .02]], 10, (t, a) => a > .4 ? '#c25a5a' : c2, 3);
-    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const t = .34 + i * .115; H.cyl([s * W * lerp(.78, .42, i / 5), -h * lerp(.35, .28, i / 5), L * t], [s * W * lerp(.76, .4, i / 5), -h * lerp(.35, .28, i / 5) - .085 * big, L * t + .01], .026, 0, '#fffbe9', 4); H.ball([s * W * .22, .04, L * .93], .022, dark, 5); }
+    for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const t = .34 + i * .115; H.cyl([s * W * lerp(.78, .42, i / 5), -h * lerp(.35, .28, i / 5), L * t], [s * W * lerp(.76, .4, i / 5), -h * lerp(.35, .28, i / 5) - .085 * big, L * t + .01], .026, 0, '#e6dcc0', 4); H.ball([s * W * .22, .04, L * .93], .022, dark, 5); }
     eyeAt(H, W * .78, h * .5, L * .2, .098 * (sp.big ? .9 : 1.12), glow ? '#ffb03a' : '#e2a52a', sp.brow ? dark : c1);
     if (glow) J.ball([0, .02, L * .25], [W * .45, .04, .16], c3, 7, -.9);
   } else if (T === 'duck') {
@@ -83,7 +83,7 @@ function dinoTemplate(id) {
     J.loft([[0, -.06, -.05, .17, .07], [0, -.09, .34, .13, .06], [0, -.1, .52, .03, .03]], 8, t => t > .6 ? beakC : c2, 3); eyeAt(H, .235, .1, .16, .11, '#4a2c1a');
   }
   if (sp.frill) {
-    const F = sp.frill, n = 15; H.at(0, .16, -.1, 0, 1, q => { q.ball([0, .16 * F, 0], [.62 * F, .56 * F, .085], b => { const r = Math.hypot(b[0], b[1]); return r > .82 ? c3 : Math.abs(b[0]) > .32 && Math.abs(b[0]) < .66 && b[1] > -.1 && b[1] < .62 ? mix(c3, c2, .35) : c1; }, 20); for (let i = 0; i < n; i++) { const a = lerp(-2, 2, i / (n - 1)), p = [Math.sin(a) * .61 * F, .16 * F + Math.cos(a) * .55 * F, 0]; if (sp.frillSpike && i > 1 && i < 13 && i % 2 === 0) horn(q, p, [Math.sin(a), Math.cos(a), -.2], .42, .07, '#f3e6c4'); else q.ball(p, .055 * F + .015, c2, 6); } }, -.42);
+    const F = sp.frill, n = 15; H.at(0, .16, -.1, 0, 1, q => { q.ball([0, .16 * F, 0], [.62 * F, .56 * F, .085], b => { const r = Math.hypot(b[0], b[1]); return r > .82 ? c3 : Math.abs(b[0]) > .32 && Math.abs(b[0]) < .66 && b[1] > -.1 && b[1] < .62 ? mix(c3, c2, .35) : c1; }, 20); for (let i = 0; i < n; i++) { const a = lerp(-2, 2, i / (n - 1)), p = [Math.sin(a) * .61 * F, .16 * F + Math.cos(a) * .55 * F, 0]; if (sp.frillSpike && i > 1 && i < 13 && i % 2 === 0) horn(q, p, [Math.sin(a), Math.cos(a), -.2], .42, .07, '#f3e6c4'); else horn(q, p, [Math.sin(a), Math.cos(a), -.1], .13 * F, .06 * F, '#cfc09a'); } }, -.42);
   }
   const ho = sp.horns || 0, hc = t => mix('#efe2c2', '#6b4a34', smooth(.55, 1, t));
   if (ho === 3) { for (const s of [-1, 1]) horn(H, [s * .15, .2, .1], [s * .22, .45, .8], .72, .075, hc, .12); horn(H, [0, .08, .42], [0, .8, .5], .24, .065, hc); }
@@ -113,19 +113,22 @@ function dinoTemplate(id) {
   if (flyer) { const g = new Geo(); H.d.length = 0; J.d.length = 0; H.loft([[0, 0, -.14, .13, .13], [0, .04, .04, .17, .17], [0, 0, .28, .09, .09], [0, -.04, .72, .035, .04], [0, -.06, .98, .006, .006]], 10, (t, a, p) => t > .5 ? c3 : skin(t, a, p), 4); J.loft([[0, -.04, 0, .09, .05], [0, -.04, .3, .06, .03], [0, -.02, .82, .005, .005]], 8, t => t > .35 ? c3 : c2, 3); eyeAt(H, .125, .07, .1, .085, '#e2a52a'); jawP = [0, -.06, .03]; if (sp.crest === 'long') H.loft([[0, .1, .08, .05, .1], [0, .26, -.25, .045, .12], [0, .42, -.72, .01, .02]], 8, t => t > .5 ? c3 : c1, 4); else H.ball([0, .24, -.03], [.03, .2, .24], b => b[1] > .4 ? c3 : c1, 10); }
   const jaw = node('jaw', J, jawP); kids.push(node('head', H, neckEnd, [jaw]));
   if (!flyer) kids[kids.length - 1].hs = hs;
-  tpl = node('root', null, [0, 0, 0], [node('body', G, [0, 0, 0], kids, true)]); tpl.h = tall * sp.s; tpl.hs = flyer ? 1 : hs; TPL.set(id, tpl); return tpl;
+  tpl = node('root', null, [0, 0, 0], [node('body', G, [0, 0, 0], kids, true)]); tpl.h = tall * sp.s; tpl.seat = topAt(cv, flyer ? .05 : quad && sp.neckUp ? .35 : .12); tpl.hs = flyer ? 1 : hs; TPL.set(id, tpl); return tpl;
 }
-function newDino(id) { const t = dinoTemplate(id), m = spawnModel(t); m.sp = SP[id]; m.kind = SP[id].b; m.size = SP[id].s; m.h = t.h; const h = m.by.head; h.s[0] = h.s[1] = h.s[2] = t.hs; m.by.body.b = [0, 0, 0]; m.hit = 0; m.atk = 0; return m; }
+function newDino(id) { const t = dinoTemplate(id), m = spawnModel(t); m.sp = SP[id]; m.kind = SP[id].b; m.size = SP[id].s; m.h = t.h; m.seat = t.seat; const h = m.by.head; h.s[0] = h.s[1] = h.s[2] = t.hs; m.by.body.b = [0, 0, 0]; m.hit = 0; m.atk = 0; return m; }
 
 /** 공룡·사람 공용 절차적 애니메이션. mv: 이동 정도 0~1, atk: 공격 동작 0~1, dead: 쓰러짐 0~1 */
 function animate(m, dt, mv = 0, spd = 1) {
   const b = m.by, t = m.t += dt * (1 + mv * .4) * spd, w = Math.sin(t * 9) * mv, a = m.atk || 0, br = Math.sin(t * 2.1), dead = m.dead || 0, A = Math.sin(a * PI);
   m.mvs = lerp(m.mvs || 0, mv, Math.min(1, dt * 10));
   if (m.kind === 'human') {
-    const s = Math.sin(t * 9.5) * m.mvs; b.lL.r[0] = s * .85; b.lR.r[0] = -s * .85; b.aL.r[0] = -s * .7 + br * .03; b.aR.r[0] = s * .55 - .12 - br * .03; b.aL.r[2] = -.12 - br * .015; b.aR.r[2] = .14 + br * .015;
-    b.body.p[1] = Math.abs(Math.sin(t * 9.5)) * .05 * m.mvs + br * .008; b.head.r[0] = br * .02 - A * .15; b.head.r[1] = Math.sin(t * .6) * .12 * (1 - m.mvs); b.body.r[0] = m.mvs * .09 + A * .25;
-    if (a) { const k = a < .4 ? a / .4 * -1 : lerp(-1, 1.1, (a - .4) / .6); b.aR.r[0] = k < 0 ? k * 2.5 : -2.5 + k * 3.1; b.body.r[1] = k * -.35; } else b.body.r[1] = 0;
-    if (m.pipe) { b.aR.r[0] = -1.75 + br * .06; b.aL.r[0] = -1.6 - br * .06; b.aR.r[2] = -.5; b.aL.r[2] = .5; }
+    const v = m.mvs, p = t * 8.6, s = Math.sin(p) * v; b.lL.r[0] = -s * .72; b.lR.r[0] = s * .72; b.kL.r[0] = Math.max(0, Math.sin(p + 1.9)) * 1.15 * v + .04; b.kR.r[0] = Math.max(0, Math.sin(p + 1.9 + PI)) * 1.15 * v + .04;
+    b.aL.r[0] = s * .62 + br * .025; b.aR.r[0] = -s * .5 - br * .025; b.aL.r[2] = -.13 - br * .012; b.aR.r[2] = .13 + br * .012; b.eL.r[0] = -.28 - v * .75; b.eR.r[0] = -.32 - v * .5; b.lL.r[2] = -.035; b.lR.r[2] = .035;
+    b.body.p[1] = Math.abs(Math.cos(p)) * .035 * v - A * .06; b.head.r[0] = br * .015 - A * .12 - v * .06; b.head.r[1] = Math.sin(t * .6) * .16 * (1 - v); b.body.r[0] = v * .13 + A * .3; b.body.r[1] = s * .1;
+    if (a) { const k = a < .4 ? -a / .4 : lerp(-1, 1.1, (a - .4) / .6); b.aR.r[0] = k < 0 ? k * 2.6 : -2.6 + k * 2.9; b.eR.r[0] = -.9 + a * .8; b.body.r[1] = k * -.55; b.lL.r[0] = -.5 * A; b.lR.r[0] = .45 * A; b.kL.r[0] = .5 * A; }
+    if (m.guard) { b.aL.r[0] = -1.2; b.eL.r[0] = -1.1; b.aR.r[0] = -1; b.eR.r[0] = -1.3; b.kL.r[0] = b.kR.r[0] = .4; b.lL.r[0] = b.lR.r[0] = -.25; b.body.p[1] = -.05; }
+    if (m.pipe) { b.aR.r[0] = -1.1 + br * .05; b.aL.r[0] = -1.1 - br * .05; b.eR.r[0] = b.eL.r[0] = -1.5; b.aR.r[2] = -.25; b.aL.r[2] = .25; }
+    if (m.sit) { b.lL.r[0] = b.lR.r[0] = -1.25; b.lL.r[2] = -.55; b.lR.r[2] = .55; b.kL.r[0] = b.kR.r[0] = 1.35; b.aL.r[0] = -.75; b.aR.r[0] = -.7; b.eL.r[0] = b.eR.r[0] = -.7; b.body.r[0] = .1 + v * .12; b.body.r[1] = 0; b.body.p[1] = 0; }
   } else {
     m.o.ph = t * (2.2 + mv * 5); m.o.amp = .1 + mv * .05;
     if (m.kind === 'quad') { b.fL.r[0] = w * .55; b.bR.r[0] = w * .55; b.fR.r[0] = -w * .55; b.bL.r[0] = -w * .55; b.body.p[1] = Math.abs(w) * .05 + br * .008; }
@@ -137,29 +140,40 @@ function animate(m, dt, mv = 0, spd = 1) {
   b.root.r[2] = dead * 1.45; b.root.p[1] = dead * .2; if (dead && m.kind === 'flyer') b.body.p[1] *= 1 - dead;
 }
 
-/* ---- 사람 ---- */
+/* ---- 사람: 약 7등신 비율 ---- */
 function humanTemplate(L, wp) {
   const key = 'h' + JSON.stringify([L, wp]); if (TPL.has(key)) return TPL.get(key);
-  const W = L.w || 1, body = new Geo(), H = new Geo(), sk = L.skin, dk = mix(sk, '#6b2f1c', .28);
-  body.loft([[0, .4, 0, .27 * W, .21 * W], [0, .55, 0, .25 * W, .2 * W], [0, .78, 0, .23 * W, .185 * W], [0, .95, 0, .2 * W, .16 * W], [0, 1.02, 0, .09, .09]].map(p => [p[0], p[1], p[2], p[3], p[4]]), 14, (t, a, p) => p[1] < .47 ? L.fur : p[1] > .6 && p[1] < .66 ? L.trim : L.cloth, 4);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; body.ball([Math.cos(a) * .2 * W, .955, Math.sin(a) * .16 * W], [.075, .06, .075], L.fur, 7); body.ball([Math.cos(a) * .265 * W, .4, Math.sin(a) * .205 * W], [.07, .055, .06], L.fur, 6); }
-  body.ball([0, .63, .19 * W], [.05, .05, .03], '#fff4d6', 7); for (const s of [-1, 1]) body.cyl([s * .09, .92, .15 * W], [s * .06, .82, .19 * W], .022, 0, '#fff4d6', 5);
-  H.ball([0, .24, 0], [.285, .275, .265], sk, 16); for (const s of [-1, 1]) { H.ball([s * .28, .21, -.01], [.045, .07, .05], sk, 7); H.ball([s * .105, .225, .235], [.045, .062, .035], '#fffdf6', 9); H.ball([s * .102, .222, .255], [.036, .053, .022], L.iris || '#3a2415', 9); H.ball([s * .092, .245, .274], [.012, .015, .007], '#ffffff', 5, -1); H.ball([s * .165, .15, .222], [.042, .022, .02], mix(sk, '#e0483a', .35), 6); H.at(s * .105, .315, .238, 0, 1, q => q.box([0, 0, 0], [.085, .017, .02], L.old ? '#e8e4dc' : mix(L.hair, '#1a1210', .3)), -.25, s * .1); }
-  H.ball([0, .175, .268], [.022, .018, .02], dk, 6); H.loft([[-.055, .128, .247, .008, .008], [0, .104, .254, .013, .011], [.055, .128, .247, .008, .008]], 6, '#8c3a32', 3, [0, 1, 0]);
-  const hr = L.hair, h2 = mix(hr, '#ffffff', .035); H.loft([[0, .56, -.02, .02, .02], [0, .53, -.03, .17, .16], [0, .43, -.04, .285, .27], [0, .32, -.075, .31, .245], [0, .2, -.13, .29, .18], [0, .1, -.14, .22, .13]], 16, (t, a) => t < .22 ? h2 : hr, 3);
-  for (let i = 0; i < 5; i++) { const x = (i - 2) * .1; H.loft([[x * .8, .47, .16, .075, .06], [x * 1.15, .405, .235, .062, .04], [x * 1.3 + .02, .335, .262, .012, .01]], 6, i % 2 ? hr : h2, 2); }
-  const hs = L.hs;
-  if (hs === 'tail') { H.ball([0, .46, -.27], .075, L.trim, 8); H.loft([[0, .47, -.28, .06, .06], [0, .42, -.46, .13, .12], [0, .12, -.52, .11, .1], [0, -.15, -.44, .01, .01]], 9, hr, 4); }
-  if (hs === 'bob') { for (const s of [-1, 1]) H.loft([[s * .24, .34, .03, .07, .13], [s * .285, .15, .05, .075, .13], [s * .25, -.02, .07, .03, .06]], 8, hr, 3); H.loft([[0, .2, -.17, .26, .13], [0, .02, -.17, .23, .12], [0, -.05, -.15, .1, .08]], 10, hr, 3); H.cyl([.2, .48, .08], [.36, .72, -.02], .05, .008, L.trim, 5); H.cyl([.2, .48, .02], [.42, .62, -.1], .045, .008, '#ffffff', 5); }
-  if (hs === 'braid') for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) H.ball([s * (.27 + i * .008), .16 - i * .085, .06 + i * .012], [.066 - i * .006, .06, .062 - i * .006], i % 2 ? h2 : hr, 7); H.ball([s * .305, -.26, .11], .035, L.trim, 6); } if (hs === 'braid') for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; H.ball([.17 + Math.cos(a) * .05, .5 + Math.sin(a) * .05, .13], .032, L.trim, 6); }
-  if (hs === 'spiky') for (let i = 0; i < 11; i++) { const a = i * 2.4, r = .1 + (i % 3) * .08; horn(H, [Math.cos(a) * r, .45, Math.sin(a) * r - .06], [Math.cos(a) * .8, .8, Math.sin(a) * .7 - .3], .24, .085, i % 2 ? hr : h2); } if (hs === 'spiky') H.loft(Array.from({ length: 9 }, (_, i) => { const a = lerp(-1.5, 1.5, i / 8); return [Math.sin(a) * .295, .37, Math.cos(a) * .275 - .01, .025, .035]; }), 6, L.trim, 2, [0, 1, 0]);
-  if (hs === 'short') { H.loft([[0, .02, .17, .15, .06], [0, -.02, .16, .1, .07], [0, -.09, .15, .02, .02]], 9, hr, 3); for (const s of [-1, 1]) horn(H, [s * .2, .47, -.03], [s * .75, .6, 0], .24, .06, '#efe2c2', .5); }
-  if (hs === 'old') { H.loft([[0, .1, .2, .2, .09], [0, -.06, .2, .17, .1], [0, -.3, .19, .02, .02]], 10, hr, 4); for (const s of [-1, 1]) horn(H, [s * .15, .5, .02], [s * .5, .85, -.1], .26, .08, L.trim); }
-  if (hs === 'bun') { H.ball([0, .57, -.09], [.15, .13, .14], hr, 9); H.cyl([-.22, .62, -.09], [.22, .54, -.09], .018, .018, '#fff4d6', 5); }
-  const arm = s => { const g = new Geo(); g.loft([[0, .02, 0, .072 * W, .075 * W], [s * .035, -.14, 0, .068 * W, .068 * W], [s * .05, -.21, 0, .072 * W, .072 * W]], 8, L.cloth, 3); g.loft([[s * .05, -.2, 0, .052, .052], [s * .06, -.34, .02, .046, .046]], 8, sk, 3); g.ball([s * .062, -.38, .025], [.055, .062, .058], sk, 8); g.cyl([s * .055, -.285, .012], [s * .058, -.325, .018], .06, .06, L.trim, 8); return g; };
-  const leg = () => { const g = new Geo(); g.loft([[0, .02, 0, .1, .1], [0, -.2, .01, .075, .075]], 8, sk, 3); g.loft([[0, -.17, .01, .09, .09], [0, -.33, .01, .082, .085], [0, -.4, .05, .085, .12], [0, -.42, .05, .08, .115]], 9, mix(L.cloth, '#3a2418', .55), 3); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.ball([Math.cos(a) * .085, -.17, Math.sin(a) * .085], .042, L.fur, 5); } return g; };
-  const kids = [node('head', H, [0, 1.0, 0]), node('aL', arm(-1), [-.24 * W, .92, 0]), node('aR', arm(1), [.24 * W, .92, 0], wp ? [node('wp', weaponGeo(wp, L), [.062, -.38, .05])] : [])];
-  const t = node('root', null, [0, 0, 0], [node('body', body, [0, 0, 0], kids), node('lL', leg(), [-.11 * W, .43, 0]), node('lR', leg(), [.11 * W, .43, 0])]); t.h = 1.65; TPL.set(key, t); return t;
+  const mute = (h, k = .62, d = .62) => { const c = C(h), l = c[0] * .3 + c[1] * .59 + c[2] * .11; return c.map(v => (l + (v - l) * k) * d); };
+  const W = L.w || 1, B = new Geo(), H = new Geo(), sk = mute(L.skin, .85, .62), sd = mix(sk, '#4a1f14', .35), cl = mute(L.cloth), cd = mix(cl, '#0f0c0a', .45), fu = mute(L.fur, .8, .55), tr = mute(L.trim, .85, .7), lea = C('#4a3020'), hr = mute(L.hair, .8, .7), hd = mix(hr, '#000000', .4);
+  /* 몸통: 허리가 잘록한 가죽 상의와 앞뒤로 갈라진 치마 */
+  B.loft([[0, .86, 0, .155 * W, .115 * W], [0, .98, 0, .14 * W, .1 * W], [0, 1.12, .005, .165 * W, .115 * W], [0, 1.28, .01, .195 * W, .125 * W], [0, 1.39, 0, .165 * W, .1 * W], [0, 1.44, 0, .075, .07]], 16, (t, a, p) => Math.abs(p[0] + (p[1] - 1.1) * .45) < .035 && a > 0 ? tr : p[1] > 1.36 ? sk : cl, 4);
+  B.loft([[0, 1.42, -.005, .055, .058], [0, 1.52, .005, .05, .053]], 10, sk, 2);
+  for (let i = 0; i < 9; i++) { const a = (i + .5) / 9 * TAU, c = Math.cos(a), d = Math.sin(a), l = i % 2 ? .3 : .24; B.at(c * .15 * W, .92, d * .112 * W, -a + PI / 2, 1, g => g.loft([[0, .02, 0, .062 * W, .016], [0, -l * .6, .035, .07 * W, .015], [0, -l, .05, .05 * W, .01], [0, -l - .045, .052, .008, .004]], 7, t => t > .72 ? fu : i % 2 ? cl : cd, 3)); }
+  B.loft([[0, .895, 0, .163 * W, .122 * W], [0, .945, 0, .158 * W, .118 * W]], 16, lea, 1); B.ball([0, .92, .122 * W], [.04, .034, .014], tr, 8); B.ball([.12 * W, .86, .08], [.045, .055, .035], lea, 7); 
+  /* 어깨 모피 */
+  for (let i = 0; i < 46; i++) { const a = i * 2.4, u = (i % 23) / 23, x = Math.cos(a) * (.2 - u * .09) * W, z = Math.sin(a) * (.135 - u * .05) - .012; if (z > .06 && Math.abs(x) < .05) continue; B.at(x, 1.33 + u * .1, z, -a + PI / 2, 1, g => g.loft([[0, .02, 0, .042, .024], [0, -.035, .035, .034, .018], [0, -.095, .045, .004, .003]], 5, t => mix(fu, '#1a1410', .35 * (1 - t)), 2)); }
+  if (wp === 'club' || wp === 'spear') B.at(-.215 * W, 1.41, 0, 0, 1, g => { g.ball([0, 0, 0], [.095, .055, .1], lea, 9); for (const z of [-.05, 0, .05]) horn(g, [-.04, .03, z], [-.65, .75, 0], .1, .02, '#d8caa4'); }, 0, .3);
+  if (wp === 'sling') { B.cyl([-.1, 1.0, -.17], [-.17, 1.42, -.17], .05, .06, lea, 8); for (let i = 0; i < 3; i++) B.cyl([-.18 + i * .02, 1.4, -.17], [-.2 + i * .025, 1.56, -.18], .007, .007, tr, 4); }
+  /* 머리 */
+  H.loft([[0, .0, .022, .035, .035], [0, .035, .02, .066, .074], [0, .1, .008, .083, .094], [0, .17, -.004, .088, .104], [0, .23, -.01, .072, .086], [0, .262, -.012, .01, .01]], 16, (t, a, p) => sk, 4, [1, 0, 0]);
+  H.loft([[0, .155, .098, .011, .008], [0, .12, .117, .016, .013], [0, .098, .108, .013, .01]], 7, mix(sk, sd, .18), 3); H.loft([[-.027, .066, .087, .004, .004], [0, .067, .098, .008, .007], [.027, .066, .087, .004, .004]], 6, mix(sd, '#8a3a30', .3), 3, [0, 1, 0]);
+  for (const s of [-1, 1]) { H.ball([s * .036, .143, .087], [.0175, .0095, .012], '#d9d2c4', 8); H.ball([s * .036, .143, .0945], [.0085, .009, .006], L.iris || '#3b2412', 7); H.loft([[s * .017, .154, .1, .004, .005], [s * .036, .156, .1, .005, .006], [s * .056, .151, .088, .003, .004]], 5, hd, 2, [0, 1, 0]); H.loft([[s * .014, .165, .105, .004, .005], [s * .038, .174, .102, .005, .0065], [s * .064, .166, .084, .003, .004]], 5, L.old ? mix(hr, '#fff', .2) : hd, 3, [0, 1, 0]); H.ball([s * .087, .13, -.005], [.012, .026, .018], sd, 7); H.at(s * .058, .108, .068, s * .6, 1, g => g.box([0, 0, .012], [.026, .006, .004], tr)); }
+  /* 머리카락은 가닥을 겹쳐 쌓는다 */
+  const lock = (a, y, l, w, out = .02, c) => { const x = Math.sin(a), z = Math.cos(a), r = .094; H.loft([[x * r * .3, .284, z * r * .3 - .018, w * .7, .012], [x * r * .78, .255, z * r * .82 - .016, w, .017], [x * r * 1.02, y + .02, z * r * 1.1 - .01, w, .02], [x * (r + out), y - l * .55, z * (r + out) - .012, w * .85, .017], [x * (r + out * .7), y - l, z * (r + out * .7) - .015, .005, .004]], 6, c || (Math.sin(a * 7) > 0 ? hr : mix(hr, hd, .45)), 3, [z, 0, -x]); };
+  H.ball([0, .182, -.018], [.095, .108, .106], mix(hr, hd, .5), 14); const hs = L.hs, long = { tail: .06, bob: .16, braid: .1, spiky: .05, short: .05, old: .14, bun: .04 }[hs] ?? .06;
+  for (let i = 0; i < 17; i++) { const a = lerp(.75, TAU - .75, i / 16); lock(a, .16, long + (i % 3) * .018, .03); } for (let i = 0; i < 6; i++) lock(lerp(-.7, .7, i / 5), .222, .028 + (i % 2) * .016, .021, .012); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; lock(a, .215, .06, .034, .008); }
+  const tie = (y, z, n, l, w) => { for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * .02; H.loft([[x * .3, y, z, .016, .016], [x, y + .02, z - .06, w, w], [x * 1.4, y - l * .5, z - .085, w * .9, w * .8], [x * .6, y - l, z - .05, .004, .004]], 6, i % 2 ? hr : hd, 4); } H.ball([0, y, z - .008], [.026, .026, .02], tr, 7); };
+  if (hs === 'tail') tie(.2, -.1, 5, .36, .028); if (hs === 'bun') { H.ball([0, .235, -.1], [.05, .045, .045], hr, 9); H.cyl([-.085, .25, -.1], [.085, .22, -.1], .006, .004, '#d8caa4', 5); }
+  if (hs === 'braid') for (const s of [-1, 1]) for (let i = 0; i < 7; i++) H.ball([s * (.088 + i * .003), .07 - i * .034, .035 + i * .008], [.02 - i * .0015, .022, .02 - i * .0015], i === 6 ? tr : i % 2 ? hr : hd, 6);
+  if (hs === 'spiky') { for (let i = 0; i < 12; i++) { const a = i * 2.4; horn(H, [Math.sin(a) * .05, .22, Math.cos(a) * .05 - .02], [Math.sin(a) * .7, .75, Math.cos(a) * .45 - .5], .085, .024, i % 2 ? hr : hd); } H.loft([[0, .188, -.012, .097, .112], [0, .206, -.012, .094, .108]], 16, tr, 1); }
+  if (hs === 'bob' || hs === 'old') for (const s of [0, 1, 2]) H.loft([[.07 + s * .008, .18, -.03, .006, .012], [.125 + s * .012, .26 - s * .03, -.07, .004, .018], [.17 + s * .012, .33 - s * .06, -.12, .001, .004]], 5, s % 2 ? tr : C('#b9b09a'), 3, [0, 0, 1]);
+  if (hs === 'short' || hs === 'old') { const l = hs === 'old' ? .19 : .045; for (let i = 0; i < 9; i++) { const a = lerp(-1.25, 1.25, i / 8); H.loft([[Math.sin(a) * .07, .068, Math.cos(a) * .078 + .01, .018, .012], [Math.sin(a) * .066, .03, Math.cos(a) * .085 + .015, .02, .015], [Math.sin(a) * .03, .015 - l * (1 - Math.abs(a) * .4), Math.cos(a) * .06 + .03, .004, .004]], 6, i % 2 ? hr : hd, 3); } }
+  /* 팔다리: 팔꿈치와 무릎이 따로 움직인다 */
+  const up = s => new Geo().loft([[0, .02, 0, .05 * W, .054 * W], [s * .012, -.08, 0, .053 * W, .057 * W], [s * .014, -.18, 0, .044 * W, .047 * W], [s * .014, -.27, 0, .037 * W, .039 * W]], 10, (t, a, p) => p[1] > -.07 ? cl : sk, 3), fore = s => { const g = new Geo().loft([[0, .01, 0, .037 * W, .039 * W], [0, -.07, .004, .042 * W, .043 * W], [0, -.2, .008, .028, .03], [0, -.24, .01, .026, .031]], 10, sk, 3); g.loft([[0, -.09, .004, .045 * W, .047 * W], [0, -.2, .008, .036, .038]], 10, (t, a, p) => Math.sin(p[1] * 110) > .55 ? tr : lea, 4); g.ball([0, -.275, .014], [.026, .04, .034], sk, 8); g.ball([s * -.016, -.262, .042], [.011, .024, .013], sk, 6); return g; };
+  const thigh = () => new Geo().loft([[0, .04, 0, .078 * W, .086 * W], [0, -.14, .006, .07 * W, .076 * W], [0, -.38, .004, .048, .053]], 10, (t, a, p) => p[1] > -.2 ? cd : sk, 4), shin = () => { const g = new Geo().loft([[0, .01, 0, .048, .053], [0, -.11, -.012, .054, .06], [0, -.32, .0, .036, .04], [0, -.4, .002, .036, .042]], 10, (t, a, p) => Math.abs(Math.sin(p[1] * 34 + p[0] * 12)) > .93 ? tr : lea, 5); g.loft([[0, -.4, -.05, .032, .03], [0, -.415, .02, .042, .04], [0, -.43, .1, .042, .026], [0, -.436, .145, .016, .012]], 9, mix(lea, '#0e0a08', .3), 3); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.at(Math.cos(a) * .048, -.035, Math.sin(a) * .053, -a + PI / 2, 1, q => q.loft([[0, .02, 0, .023, .012], [0, -.02, .015, .022, .012], [0, -.062, .018, .003, .003]], 5, fu, 2)); } return g; };
+  const w = wp ? [Object.assign(node('wp', weaponGeo(wp, { trim: L.trim }), [0, -.285, .03]), { r: { club: [-.5, 0, 0], spear: [-1.25, 0, 0], staff: [-1.35, 0, 0], flute: [-.3, 0, 0], sling: [-.4, 0, 0] }[wp] })] : [];
+  const arm = s => node(s < 0 ? 'aL' : 'aR', up(s), [s * .205 * W, 1.375, 0], [node(s < 0 ? 'eL' : 'eR', fore(s), [s * .014, -.27, 0], s > 0 ? w : [])]), leg = s => node(s < 0 ? 'lL' : 'lR', thigh(), [s * .085 * W, .85, 0], [node(s < 0 ? 'kL' : 'kR', shin(), [0, -.4, .004])]);
+  const t = node('root', null, [0, 0, 0], [node('body', B, [0, 0, 0], [node('head', H, [0, 1.485, 0]), arm(-1), arm(1)]), leg(-1), leg(1)]); t.h = 1.78; TPL.set(key, t); return t;
 }
 function weaponGeo(w, L) {
   const g = new Geo(), wood = '#7a4f2c', st = '#8f9396';
@@ -170,21 +184,23 @@ function weaponGeo(w, L) {
   if (w === 'sling') { g.cyl([0, 0, -.08], [0, 0, .2], .03, .03, wood, 7); for (const s of [-1, 1]) { g.cyl([0, 0, .18], [s * .13, 0, .38], .026, .022, wood, 6); g.cyl([s * .13, 0, .37], [0, -.03, .1], .008, .008, '#e8d9b8', 4); } g.ball([0, -.03, .1], .045, st, 7); }
   return g;
 }
-function newHuman(L, wp) { const t = humanTemplate(L, wp), m = spawnModel(t); m.kind = 'human'; m.size = 1; m.h = 1.65; m.atk = 0; m.hit = 0; return m; }
+function newHuman(L, wp) { const t = humanTemplate(L, wp), m = spawnModel(t); m.kind = 'human'; m.size = 1; m.h = 1.78; m.atk = 0; m.hit = 0; return m; }
 
 /* ---- 자연물 ---- */
 const Prop = {
-  tree(g, r, a = '#5b9a3c', b = '#8cc152', h = 1) { g.loft([[0, -.3, 0, .3, .3], [0, .5, 0, .18, .18], [r(-.15, .15), 1.7 * h, 0, .13, .13], [0, 2.6 * h, 0, .05, .05]], 7, '#6e4a30', 2, [1, 0, 0]); const n = 5; for (let i = 0; i < n; i++) { const t = i / n * TAU + r(1), d = i ? .75 : 0, y = 2.6 * h + r(-.25, .5) + (i ? 0 : .6), s = r(.75, 1.1); g.ball([Math.cos(t) * d, y, Math.sin(t) * d], [s, s * .82, s], v => mix(a, b, clamp(v[1] * .6 + .45, 0, 1)), 8, .35); } },
+  /** 잎사귀 조각을 껍질 모양으로 흩뿌려 덤불을 만든다 */
+  leaves(g, r, c, rad, n, a, b, sz = .34) { a = C(a); b = C(b); for (let i = 0; i < n; i++) { const t = r(TAU), y = r(-.75, 1), q = Math.sqrt(Math.max(0, 1 - y * y)), k = r(.72, 1.08), N = [q * Math.cos(t), y, q * Math.sin(t)], p = [c[0] + N[0] * rad[0] * k, c[1] + N[1] * rad[1] * k, c[2] + N[2] * rad[2] * k], u = r(TAU), S = vnorm([Math.cos(u) + N[1] * .3, r(-.6, .3), Math.sin(u)]), W = vnorm(vcross(S, [r(-1, 1), 1, r(-1, 1)])), s = sz * r(.6, 1.25), m = mix(a, b, clamp(y * .45 + .4 + r(-.2, .25), 0, 1)), v = (x, z) => g.v([p[0] + S[0] * x + W[0] * z, p[1] + S[1] * x + W[1] * z, p[2] + S[2] * x + W[2] * z], N, m, .5); v(-s, 0); v(0, s * .42); v(s, 0); v(-s, 0); v(s, 0); v(0, -s * .42); } },
+  tree(g, r, a = '#2f4a1e', b = '#8a9a3c', h = 1) { const bk = (t, u, p) => mix('#3d2c20', '#6b5341', noise(p[0] * 9 + p[1], p[1] * 2.5 + p[2] * 9)); const lean = r(-.3, .3), T = [lean, 2.5 * h, r(-.2, .2)]; g.loft([[0, -.3, 0, .36, .34], [0, .25, 0, .2, .2], [lean * .3, 1.3 * h, 0, .15, .15], [...T, .1, .1]], 8, bk, 3); for (let i = 0; i < 4; i++) { const t = i * 1.57 + r(.8), d = r(.75, 1.15), y = 2.5 * h + r(-.1, .7), c = [T[0] + Math.cos(t) * d, y, T[2] + Math.sin(t) * d]; g.loft([[T[0] * .7, 1.9 * h, T[2] * .7, .07, .07], [c[0] * .8, y - .25, c[2] * .8, .035, .035]], 5, bk, 1); g.ball(c, [.62, .42, .62], mix(a, '#000000', .35), 6, .25); Prop.leaves(g, r, c, [.95, .62, .95], 62, a, b); } const c = [T[0], 3.35 * h, T[2]]; g.ball(c, [.65, .45, .65], mix(a, '#000000', .3), 6, .25); Prop.leaves(g, r, c, [1, .62, 1], 70, a, b); },
   fern(g, r, a = '#4d8f45', b = '#a5cf5e') { g.loft([[0, -.3, 0, .24, .24], [r(-.2, .2), 1.4, 0, .17, .17], [r(-.3, .3), 2.9, .1, .13, .13]], 7, t => Math.sin(t * 40) > 0 ? '#7d5a3a' : '#694829', 6); for (let i = 0; i < 9; i++) { const t = i / 9 * TAU; g.at(0, 2.9, .1, t, 1, q => { for (let k = 0; k < 5; k++) { const u = k / 5, v = (k + 1) / 5, f = w => [0, Math.sin(w * 2.3) * .55 - w * w * .7, w * 1.7], W = w => .22 * Math.sin(Math.min(1, w * 1.1 + .12) * PI) + .02, A = f(u), B = f(v); q.quad([-W(u), A[1] - .05, A[2]], [0, A[1], A[2]], [0, B[1], B[2]], [-W(v), B[1] - .05, B[2]], mix(a, b, u), u * .9); q.quad([0, A[1], A[2]], [W(u), A[1] - .05, A[2]], [W(v), B[1] - .05, B[2]], [0, B[1], B[2]], mix(b, a, u * .6), u * .9); } }); } },
-  pine(g, r, a = '#2f5d4a', b = '#5a8d5e', snow) { g.cyl([0, -.3, 0], [0, 1.2, 0], .2, .14, '#5b3f2c', 7); const H = r(.9, 1.3); for (let i = 0; i < 4; i++) { const y = .8 + i * .75 * H, R0 = 1.25 - i * .27; g.cyl([0, y, 0], [r(-.05, .05), y + 1.15 * H, 0], R0, .02, mix(a, b, i / 4), 9, .08); if (snow) g.cyl([0, y + .32 * H, 0], [0, y + 1.2 * H, 0], R0 * .78, .01, '#f3f8fc', 9, .08); } },
+  pine(g, r, a = '#1c3326', b = '#4a6640', snow) { const H = r(.95, 1.35), top = 4.6 * H; g.cyl([0, -.3, 0], [0, top * .9, 0], .19, .03, '#3d2c20', 7); for (let l = 0; l < 9; l++) { const f = l / 9, y = .75 + f * (top - .9), R0 = 1.4 * (1 - f) + .16, n = 11 - (l * .6 | 0); for (let i = 0; i < n; i++) { const t = (i + l * .5 + r(.35)) / n * TAU, c = Math.cos(t), s = Math.sin(t), q = R0 * r(.82, 1.12), w = R0 * .3 + .05, col = mix(a, b, clamp(f * .6 + r(.35), 0, 1)), dr = .34 + (1 - f) * .22, N = vnorm([c, .75, s]), v = (p, k, K) => g.v(p, N, k, K); const P = [c * .05, y + .24, s * .05], A = [c * q * .62 - s * w, y - dr * .35, s * q * .62 + c * w], B = [c * q * .62 + s * w, y - dr * .35, s * q * .62 - c * w], E = [c * q, y - dr, s * q]; for (const x of [P, A, E, P, E, B]) v(x, x === E ? mix(col, b, .5) : x === P ? mix(col, '#000000', .3) : col, x === E ? .16 : .05); if (snow) { const U = x => [x[0] * .9, x[1] + .06, x[2] * .9], sc = C('#c9d6e2'); for (const x of [P, A, E, P, E, B]) v(U(x), sc, .05); } } } },
   rock(g, r, c = '#8f8a82', s = 1, cap) { const o = r(99); g.ball([0, .25 * s, 0], v => 1, c, 8); g.d.length -= 0; },
   flower(g, r, col) { g.cyl([0, 0, 0], [0, .3, 0], .014, .01, '#4f8a3a', 4, .3); for (let i = 0; i < 5; i++) { const t = i / 5 * TAU; g.ball([Math.cos(t) * .065, .31, Math.sin(t) * .065], [.05, .02, .05], col, 5, .3); } g.ball([0, .325, 0], .032, '#fff1a8', 5, .3); },
-  tuft(g, r, a, b, h = .42) { for (let i = 0; i < 4; i++) { const t = r(TAU), x = r(-.14, .14), z = r(-.14, .14), l = r(.6, 1.1) * h, dx = Math.cos(t) * .045, dz = Math.sin(t) * .045, n = [0, 1, 0], A = C(a), B = C(b); g.v([x - dx, -.03, z - dz], n, A, .001); g.v([x + dx, -.03, z + dz], n, A, .001); g.v([x + r(-.13, .13), l, z + r(-.13, .13)], n, B, .8); } },
+  tuft(g, r, a, b, h = .42) { const A = C(a), B = C(b), n = [0, 1, 0]; for (let i = 0; i < 9; i++) { const t = r(TAU), x = r(-.3, .3), z = r(-.3, .3), l = r(.55, 1.25) * h, dx = Math.cos(t) * .028, dz = Math.sin(t) * .028, k = r(.75, 1.15), a2 = A, b2 = [B[0] * k, B[1] * k, B[2] * k]; g.v([x - dx, -.04, z - dz], n, a2, .001); g.v([x + dx, -.04, z + dz], n, a2, .001); g.v([x + r(-.18, .18), l, z + r(-.18, .18)], n, b2, .9); } },
   bones(g) { for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const k = Math.sin((i + 1) / 7 * PI); g.loft([[0, 2.1 * k + .3, i * .8, .1, .1], [s * 1.1 * k, 1.9 * k, i * .8, .09, .09], [s * 1.45 * k, .9 * k, i * .8 + .05, .08, .08], [s * 1.1 * k, -.2, i * .8 + .1, .05, .05]], 6, '#efe6cf', 3); } g.loft([[0, .2, -1.4, .08, .08], [0, 1.6, .2, .16, .16], [0, 2.4, 2, .17, .17], [0, 1.7, 4.2, .14, .14], [0, .1, 6, .05, .05]], 7, '#e5dabf', 4); },
   crystal(g, r, c = '#8fdcf2') { for (let i = 0; i < 5; i++) { const t = r(TAU), d = i ? .38 : 0, h = i ? r(.5, 1.1) : 1.9, x = Math.cos(t) * d, z = Math.sin(t) * d; g.cyl([x, -.1, z], [x * 1.6, h * .75, z * 1.6], .2, .16, c, 6, -.3); g.cyl([x * 1.6, h * .75, z * 1.6], [x * 1.9, h, z * 1.9], .16, 0, '#eafcff', 6, -.45); } },
   mush(g, r, c = '#d9573f') { g.loft([[0, -.05, 0, .1, .1], [0, .35, 0, .07, .07]], 7, '#f3ead2', 2); g.loft([[0, .3, 0, .26, .26], [0, .42, 0, .23, .23], [0, .55, 0, .02, .02]], 9, c, 3); for (let i = 0; i < 5; i++) { const t = i / 5 * TAU; g.ball([Math.cos(t) * .17, .44, Math.sin(t) * .17], .035, '#fff', 5); } },
   fence(g, n = 1) { for (let i = 0; i <= n; i++) g.cyl([i * 1.4, -.2, 0], [i * 1.4, .85, 0], .085, .055, '#9a7148', 6); for (const y of [.32, .62]) g.cyl([-.1, y, 0], [n * 1.4 + .1, y + .03, .03], .042, .042, '#b98d5c', 5); },
-  lamp(g) { g.cyl([0, -.1, 0], [0, 1.7, 0], .06, .045, '#6e4a30', 6); g.cyl([0, 1.62, 0], [.4, 1.72, 0], .03, .025, '#6e4a30', 5); g.ball([.4, 1.45, 0], [.15, .18, .15], '#ffc861', 9, -1); g.cyl([.4, 1.6, 0], [.4, 1.74, 0], .17, .02, '#4a3428', 7); }
+  lamp(g) { g.cyl([0, -.1, 0], [0, 1.7, 0], .06, .045, '#6e4a30', 6); g.cyl([0, 1.62, 0], [.4, 1.72, 0], .03, .025, '#6e4a30', 5); g.ball([.4, 1.45, 0], [.15, .18, .15], '#ffb04a', 9, -1); g.cyl([.4, 1.6, 0], [.4, 1.74, 0], .17, .02, '#4a3428', 7); }
 };
 Prop.rock = (g, r, c = '#8f8a82', s = 1, cap) => { const o = r(99) | 0, P = (i, j) => { const a = i / 5 * PI - PI / 2, b = j / 7 * TAU, k = s * (.75 + hash2(o + i * 7, (j % 7) * 13 + o) * .45), q = Math.cos(a); return i === 0 ? [0, -.3 * s, 0] : i === 5 ? [0, s * .8, 0] : [q * Math.cos(b) * k, Math.sin(a) * k * .8, q * Math.sin(b) * k]; }; for (let i = 0; i < 5; i++) for (let j = 0; j < 7; j++) { const a = P(i, j), b = P(i, j + 1), d = P(i + 1, j + 1), e = P(i + 1, j), cc = mix(c, i > 2 ? '#ffffff' : '#2a2420', i > 2 ? .1 : .12), cp = cap && i >= 3 ? C(cap) : cc; if (i) g.tri(a, d, b, cc); g.tri(a, e, d, cp); } };
 
@@ -192,47 +208,48 @@ Prop.rock = (g, r, c = '#8f8a82', s = 1, cap) => { const o = r(99) | 0, P = (i, 
 const Build = {
   /** 마을의 상징: 올빼미 얼굴을 한 거대한 나무 */
   owlTree(g, r) {
-    const bark = (t, a, p) => { const n = Math.sin(Math.atan2(p[0], p[2]) * 17 + Math.sin(p[1] * 1.5) * 1.2); return mix('#6b4a35', n > .3 ? '#8a6446' : '#573a2a', .6); };
-    g.loft([[0, -.6, 0, 4.2, 4], [0, .8, 0, 3, 2.8], [0, 3.2, 0, 2.55, 2.35], [0, 6.2, 0, 2.7, 2.45], [0, 8.6, 0, 2.35, 2.2], [0, 10.2, 0, 1.3, 1.3], [0, 11, 0, .1, .1]], 26, bark, 5);
-    for (let i = 0; i < 9; i++) { const t = i / 9 * TAU + .35; if (Math.abs(angDiff(t, PI / 2)) < .42) continue; g.loft([[Math.cos(t) * 2.3, 1.7, Math.sin(t) * 2.3, .6, .7], [Math.cos(t) * 3.7, .55, Math.sin(t) * 3.7, .48, .5], [Math.cos(t + .1) * 5.6, -.25, Math.sin(t + .1) * 5.6, .16, .16]], 8, '#684832', 4, [-Math.sin(t), 0, Math.cos(t)]); }
+    const bark = (t, a, p) => { const an = Math.atan2(p[0], p[2]), n = noise(an * 9 + Math.sin(p[1]) * .8, p[1] * .8); return mix('#2c2019', '#6f5644', clamp(n * 1.3 - .1, 0, 1)); };
+    g.loft([[0, -.6, 0, 4.4, 4.2], [0, .8, 0, 3, 2.8], [0, 3.2, 0, 2.45, 2.25], [0, 6.2, 0, 2.6, 2.35], [0, 8.6, 0, 2.2, 2.05], [0, 10.4, 0, 1.2, 1.2], [0, 12, 0, .3, .3]], 30, bark, 6);
+    for (let i = 0; i < 13; i++) { const t = i / 13 * TAU + .3; if (Math.abs(angDiff(t, PI / 2)) < .36) continue; const l = 4.6 + (i % 3) * .9; g.loft([[Math.cos(t) * 2.1, 2 + (i % 2) * .6, Math.sin(t) * 2.1, .5, .75], [Math.cos(t) * 3.4, .6, Math.sin(t) * 3.4, .42, .5], [Math.cos(t + .16) * l, .02, Math.sin(t + .16) * l, .26, .24], [Math.cos(t + .3) * (l + 1.5), -.35, Math.sin(t + .3) * (l + 1.5), .08, .08]], 8, bark, 4, [-Math.sin(t), 0, Math.cos(t)]); }
+    /* 세월에 닳은 올빼미 얼굴: 깊은 눈구멍 속에서 호박빛이 새어 나온다 */
     for (const s of [-1, 1]) {
-      g.loft([[s * 2.1, 6.4, .5, .5, .6], [s * 2.95, 4.4, .75, .75, 1.2], [s * 2.9, 2.3, .7, .5, 1], [s * 2.5, .9, .5, .1, .2]], 10, (t, a, p) => Math.sin(p[1] * 6 + p[2] * 3) > .2 ? '#7d583e' : '#5d4030', 5);
-      g.at(s * 1.02, 7.3, 2.02, s * .24, 1, q => { q.ball([0, 0, 0], [1.16, 1.2, .34], b => { const a = Math.atan2(b[1], b[0]); return Math.hypot(b[0], b[1]) > .8 ? '#a98058' : Math.sin(a * 18) > 0 ? '#d9bd8c' : '#c9a873'; }, 24); q.ball([0, 0, .2], [.72, .74, .27], '#ffc34a', 20, -.95); q.ball([0, 0, .36], [.4, .43, .17], '#2a1a12', 16); q.ball([s * -.15 + .1, .2, .5], [.12, .13, .06], '#ffffff', 8, -1); });
-      g.loft([[s * .9, 9.1, .9, .6, .55], [s * 1.75, 10.5, .8, .46, .42], [s * 2.35, 12.1, .6, .04, .04]], 9, '#7d583e', 4); g.loft([[s * .25, 8.05, 2.35, .16, .13], [s * 1.2, 8.75, 2.35, .24, .17], [s * 2.3, 9.1, 1.6, .05, .05]], 8, '#4d3326', 4);
+      g.at(s * .95, 7.15, 1.92, s * .3, 1, q => { q.ball([0, 0, .02], [.95, .92, .3], (n) => mix('#4d3a2c', '#7a6049', Math.sin(Math.atan2(n[1], n[0]) * 14) > 0 ? .7 : .2), 24); q.ball([0, -.05, .2], [.6, .5, .2], '#120c08', 16); q.ball([0, -.08, .3], [.4, .3, .13], '#ffa22e', 14, -.95); q.ball([0, -.08, .4], [.1, .23, .06], '#1a0d04', 8); });
+      g.loft([[s * .18, 7.25, 2.62, .16, .12], [s * .95, 7.72, 2.62, .34, .26], [s * 1.85, 8.35, 1.75, .3, .24], [s * 2.6, 9.3, .9, .05, .05]], 9, bark, 5);
+      g.loft([[s * .9, 9.2, .5, .5, .45], [s * 1.6, 10.6, .4, .32, .3], [s * 2, 12.1, .1, .05, .05]], 9, bark, 4);
+      g.loft([[s * 1.6, 9.2, -.4, .5, .5], [s * 3.6, 11, -1, .34, .34], [s * 5.4, 11.7, -1.4, .14, .14]], 8, bark, 4, [0, 0, 1]);
+      g.loft([[s * 2.05, 6.2, .6, .4, .55], [s * 2.6, 4.2, .75, .45, 1], [s * 2.6, 2.3, .8, .3, .8], [s * 2.4, 1.1, .8, .06, .15]], 10, bark, 5);
     }
-    g.loft([[0, 7.35, 2.2, .3, .3], [0, 7.0, 2.75, .27, .3], [0, 6.35, 2.75, .05, .06]], 9, '#e8a33c', 4);
-    for (let i = 0; i < 4; i++) for (let j = -2; j <= 2; j++) g.at(j * .62 + (i % 2) * .3 - .15, 5.6 - i * .62, 2.33 - Math.abs(j) * .17, j * .14, 1, q => q.loft([[0, .2, 0, .25, .06], [0, -.1, .06, .24, .06], [0, -.35, .03, .02, .02]], 7, i % 2 ? '#c9a873' : '#b48d60', 3));
-    g.ball([0, 1, 2.62], [.95, 1.35, .5], '#3a2619', 16); g.ball([0, 1, 2.86], [.75, 1.12, .4], '#ffb84d', 14, -.55);
-    for (let i = 0; i < 26; i++) { const t = r(TAU), d = r(1.6, 5.4), y = r(9.6, 13) - d * .12, f = Math.sin(t) > .3 && d > 2.2 ? 2.2 : 0, s = r(1.3, 2.2); g.ball([Math.cos(t) * d, y + f, Math.sin(t) * d - 1.6], [s, s * .72, s], v => mix('#3f7a45', '#a8c957', clamp(v[1] * .55 + .4, 0, 1)), 9, .25); }
-    for (let i = 0; i < 7; i++) { const t = i * .9 + .5, d = 3.9; g.cyl([Math.cos(t) * d, 9.7, Math.sin(t) * d - 1], [Math.cos(t) * d, 8.2 - i % 3 * .6, Math.sin(t) * d - 1], .015, .015, '#4d3326', 4); g.ball([Math.cos(t) * d, 8 - i % 3 * .6, Math.sin(t) * d - 1], [.2, .25, .2], '#ffcf6b', 8, -1); }
+    g.loft([[0, 7.05, 2.3, .22, .26], [0, 6.65, 2.75, .2, .24], [0, 6, 2.62, .04, .05]], 8, '#2b211b', 4);
+    g.loft([[-1, -.1, 2.75, .16, .2], [-.95, 1.5, 2.72, .15, .2], [0, 2.55, 2.75, .16, .2], [.95, 1.5, 2.72, .15, .2], [1, -.1, 2.75, .16, .2]], 8, '#54402f', 5, [0, 0, 1]); g.ball([0, 1, 2.35], [.85, 1.35, .55], '#0f0a07', 16); g.ball([0, .9, 2.62], [.5, .8, .3], '#ff9a3a', 12, -.45);
+    for (let i = 0; i < 30; i++) { const t = r(TAU), d = r(1, 6.2), y = r(11.2, 14.4) - d * .22, c = [Math.cos(t) * d, y, Math.sin(t) * d * .85 - 1.6], s = r(1.2, 1.9); g.ball(c, [s * .8, s * .5, s * .8], '#162312', 7, .2); Prop.leaves(g, r, c, [s * 1.15, s * .72, s * 1.15], 85, '#26401c', '#8f9440', .46); }
+    for (let i = 0; i < 12; i++) { const t = i * .52, d = 3 + (i % 3); g.cyl([Math.cos(t) * d, 10.6, Math.sin(t) * d * .8 - .8], [Math.cos(t) * d, 8.4 - i % 4 * .7, Math.sin(t) * d * .8 - .8], .018, .018, '#2b211b', 4); g.ball([Math.cos(t) * d, 8.25 - i % 4 * .7, Math.sin(t) * d * .8 - .8], [.13, .18, .13], '#ffb554', 7, -1); }
+    for (let i = 0; i < 40; i++) { const t = r(TAU), y = r(.2, 5.5), R0 = y < 1 ? 3 : 2.45; g.ball([Math.cos(t) * R0, y, Math.sin(t) * R0 * .92], [r(.15, .5), r(.08, .25), r(.15, .5)], '#4a5a26', 6); }
   },
-  /** 올빼미 귀깃 지붕을 얹은 둥근 집 */
+  /** 돌담·통나무·이엉으로 지은 선사 시대 집 */
   hut(g, r, roof, roof2, sign, big = 1) {
-    const wall = '#e9dcc0', wood = '#74492f';
-    for (let i = 0; i < 18; i++) { const t = i / 18 * TAU; g.at(Math.cos(t) * 2.38 * big, .12, Math.sin(t) * 2.38 * big, -t, 1, q => Prop.rock(q, r, i % 2 ? '#9b948a' : '#857d74', .42)); }
-    g.loft([[0, -.2, 0, 2.3 * big, 2.3 * big], [0, 1, 0, 2.22 * big, 2.22 * big], [0, 2.25, 0, 2.05 * big, 2.05 * big]], 22, (t, a, p) => noise(p[0] * 3, p[1] * 4 + p[2] * 2) > .62 ? mix(wall, '#b99f78', .4) : wall, 4, [1, 0, 0]);
-    for (let i = 0; i < 7; i++) { const t = i / 7 * TAU + .45 + PI / 2; g.cyl([Math.cos(t) * 2.24 * big, -.1, Math.sin(t) * 2.24 * big], [Math.cos(t) * 2.06 * big, 2.3, Math.sin(t) * 2.06 * big], .1, .09, wood, 6); }
-    for (let k = 0; k < 5; k++) { const y = 1.95 + k * .56, R0 = (2.95 - k * .56) * big, n = 22 - k * 3; for (let i = 0; i < n; i++) { const t = (i + k * .5) / n * TAU; g.at(Math.cos(t) * R0 * .82, y + .18, Math.sin(t) * R0 * .82, -t + PI / 2, 1, q => q.loft([[0, .42, -.4, .36, .06], [0, .05, .05, .4, .09], [0, -.24, .38, .2, .05], [0, -.32, .46, .03, .02]], 6, (u, a) => mix(roof, roof2, clamp(u * .7 + (i % 3) * .14, 0, 1)), 2)); } }
-    g.cyl([0, 2, 0], [0, 4.75, 0], 2.55 * big, .25, roof, 18);
-    for (const s of [-1, 1]) g.loft([[s * .55 * big, 4.0, .25, .5, .42], [s * 1.0 * big, 4.8, .2, .34, .28], [s * 1.4 * big, 5.75, 0, .03, .03]], 8, t => mix(roof, roof2, t), 4);
-    for (const s of [-1, 1]) g.at(s * .8 * big, 3.12, 1.78 * big, s * .18, 1, q => { q.ball([0, 0, 0], [.5, .5, .2], '#f1e4c6', 16); q.ball([0, 0, .1], [.36, .36, .16], '#ffc85c', 14, -.9); q.ball([0, 0, .2], [.15, .17, .1], '#3a2418', 10); }, -.42);
-    g.at(0, 2.75, 2.12 * big, 0, 1, q => q.loft([[0, .2, -.15, .17, .15], [0, 0, .12, .15, .15], [0, -.32, .16, .02, .02]], 8, '#e39a35', 3));
-    g.ball([0, .78, 2.12 * big], [.72, 1.12, .2], wood, 16); g.ball([0, .76, 2.2 * big], [.56, .95, .19], '#a8703f', 14); g.ball([.3, .75, 2.42 * big], .06, '#f2c94c', 6);
-    for (const s of [-1, 1]) { g.at(s * 1.42 * big, 1.25, 1.62 * big, s * .72, 1, q => { q.ball([0, 0, 0], [.4, .4, .1], wood, 14); q.ball([0, 0, .06], [.3, .3, .09], '#ffd682', 12, -.7); q.box([0, 0, .15], [.05, .58, .03], wood); q.box([0, 0, .15], [.58, .05, .03], wood); }); }
-    g.at(2.55 * big, 0, 2.2 * big, -.35, 1, q => { q.cyl([0, -.2, 0], [0, 2.7, 0], .09, .07, wood, 7); q.cyl([0, 2.45, 0], [-1.15, 2.5, 0], .055, .045, wood, 6); q.cyl([-.62, 2.46, 0], [-.62, 2.3, 0], .02, .02, '#d8c8a8', 4); q.at(-.62, 1.7, 0, 0, 1, z => { z.ball([0, 0, 0], [.62, .62, .09], '#f6ecd2', 18); z.ball([0, 0, 0], [.67, .67, .06], wood, 18); Sign[sign](z); }); });
-    g.box([0, .02, 2.75 * big], [1.5, .2, .8], '#a9a095');
+    const B = big, log = (t, a, p) => mix('#3a281b', '#6d5038', noise(p[0] * 8 + p[1] * 2, p[2] * 8 + p[1])), th = i => mix(mix('#5c4a2c', '#9a8050', r(.9)), roof, .16);
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 20; i++) { const t = (i + k * .5) / 20 * TAU; if (k && Math.abs(angDiff(t, PI / 2)) < .34) continue; g.at(Math.cos(t) * (2.4 - k * .06) * B, .1 + k * .42, Math.sin(t) * (2.4 - k * .06) * B, -t, 1, q => Prop.rock(q, r, ['#77716a', '#8a8175', '#655f5a'][r(3) | 0], r(.36, .46))); }
+    g.loft([[0, .4, 0, 2.2 * B, 2.2 * B], [0, 1.4, 0, 2.12 * B, 2.12 * B], [0, 2.5, 0, 2 * B, 2 * B]], 22, (t, a, p) => mix('#7d6a50', '#a89472', noise(p[0] * 4, p[1] * 5 + p[2] * 3)), 3);
+    for (let i = 0; i < 10; i++) { const t = i / 10 * TAU + PI / 2 + .314; g.loft([[Math.cos(t) * 2.3 * B, -.1, Math.sin(t) * 2.3 * B, .13, .13], [Math.cos(t) * 2.22 * B, 1.3, Math.sin(t) * 2.22 * B, .11, .11], [Math.cos(t) * 2.3 * B, 2.75, Math.sin(t) * 2.3 * B, .1, .1]], 6, log, 2); }
+    g.cyl([0, 2.3, 0], [0, 5, 0], 2.7 * B, .15, '#4a3a24', 18);
+    for (let k = 0; k < 8; k++) { const f = k / 8, R0 = lerp(3.05, .42, f) * B, y = lerp(2.05, 4.75, f), n = Math.round(lerp(40, 11, f)); for (let i = 0; i < n; i++) { const t = (i + r(.7)) / n * TAU; g.at(Math.cos(t) * R0, y, Math.sin(t) * R0, -t + PI / 2, 1, q => { const c = th(), l = r(.38, .58), w = r(.15, .24); q.quad([-w, .5, -.42], [w, .5, -.42], [w * r(.4, 1), -l * .5, r(.02, .16)], [-w * r(.4, 1), -l * .62, r(.02, .16)], c); }); } }
+    g.loft([[0, 2.42, 0, 2.78 * B, 2.78 * B], [0, 2.52, 0, 2.7 * B, 2.7 * B]], 22, mix(roof, '#1c140e', .35), 1);
+    for (const s of [-1, 1]) g.loft([[s * .1, 4.4, 0, .09, .09], [s * -.55, 5.5, 0, .07, .07], [s * -.75, 6.4, .1, .015, .015]], 6, '#b7a67e', 4);
+    for (const s of [-1, 1]) g.loft([[s * .85, -.1, 2.35 * B, .14, .14], [s * .8, 1.2, 2.5 * B, .12, .12], [s * .55, 2.3, 2.65 * B, .09, .09], [0, 2.75, 2.6 * B, .05, .05]], 7, '#b7a67e', 4);
+    g.ball([0, .95, 2.02 * B], [.68, 1.15, .25], '#120d09', 14); g.at(-.42, 1.05, 2.3 * B, .2, 1, q => { for (let i = 0; i < 5; i++) q.quad([-.24 + i * .1, .95, 0], [-.13 + i * .1, .95, 0], [-.12 + i * .1, -.95 + r(.2), .06], [-.25 + i * .1, -.95 + r(.2), .06], mix(roof, '#3a281b', .35 + r(.3))); }); g.ball([.2, .8, 2.18 * B], [.25, .6, .12], '#ff9c42', 9, -.4);
+    for (const s of [-1, 1]) g.at(s * 1.45 * B, 1.55, 1.52 * B, s * .76, 1, q => { q.box([0, 0, 0], [.62, .62, .14], '#3a281b'); q.box([0, 0, .06], [.46, .46, .06], '#ffb04a', -.75); for (const x of [-.12, .1]) q.cyl([x, -.26, .11], [x + .03, .26, .11], .022, .022, '#2e2016', 5); });
+    g.at(2.5 * B, 0, 2.3 * B, -.35, 1, q => { q.loft([[0, -.2, 0, .1, .1], [.03, 1.5, 0, .08, .08], [0, 2.9, 0, .06, .06]], 7, log, 3); q.cyl([.1, 2.62, 0], [-1.2, 2.7, 0], .055, .045, '#4d3826', 6); for (const x of [-.25, -.95]) q.cyl([x, 2.66, 0], [x, 2.3, 0], .012, .012, '#8a7a58', 4); q.at(-.6, 1.78, 0, 0, 1, z => { z.box([0, 0, 0], [1.05, 1.08, .09], '#4d3826'); z.box([0, 0, .02], [.94, .97, .09], '#7d6245'); Sign[sign](z); }); q.ball([.02, 2.98, 0], [.1, .14, .1], '#ffb554', 7, -1); });
+    for (let i = 0; i < 3; i++) g.loft([[-2.5 * B - i * .42, -.05, 1.6 - i * .35, .2, .2], [-2.5 * B - i * .42, .3, 1.6 - i * .35, .27, .27], [-2.5 * B - i * .42, .62, 1.6 - i * .35, .15, .15], [-2.5 * B - i * .42, .7, 1.6 - i * .35, .18, .18]], 9, ['#8a5038', '#6f4a34', '#9a6a48'][i], 3);
   },
   gate(g, r) {
-    for (const s of [-1, 1]) g.at(s * 3.4, 0, 0, 0, 1, q => {
-      q.loft([[0, -.4, 0, 1.05, 1.05], [0, 1.4, 0, .85, .85], [0, 3.1, 0, .95, .9], [0, 4.1, 0, .72, .7], [0, 4.6, 0, .1, .1]], 14, (t, a, p) => Math.sin(p[1] * 7) > .5 ? '#7a5a42' : '#8f6c4e', 4); for (const u of [-1, 1]) { q.ball([u * .36, 3.25, .72], [.37, .38, .2], '#e9d8b0', 14); q.ball([u * .36, 3.25, .84], [.23, .24, .14], '#ffc34a', 12, -1); q.ball([u * .36, 3.25, .94], [.11, .12, .07], '#2a1a12', 8); q.loft([[u * .35, 4, .1, .24, .22], [u * .7, 4.7, 0, .16, .14], [u * .9, 5.3, -.1, .02, .02]], 7, '#6b4c38', 3); q.loft([[u * .8, 2.7, .1, .2, .3], [u * 1.08, 1.7, .15, .24, .42], [u * .9, .6, .1, .06, .1]], 8, '#6b4c38', 3); }
-      q.loft([[0, 3.12, .85, .1, .1], [0, 2.92, 1.05, .09, .1], [0, 2.68, 1.03, .01, .01]], 7, '#e39a35', 3);
-    });
-    g.loft([[-3.2, 4.2, 0, .24, .24], [-1.5, 5, 0, .27, .27], [1.5, 5, 0, .27, .27], [3.2, 4.2, 0, .24, .24]], 9, '#7a4f2c', 4, [0, 0, 1]); g.box([0, 4.55, .12], [2.9, .95, .16], '#e9dcc0'); g.box([0, 4.55, .06], [3.15, 1.2, .14], '#74492f');
-    for (let i = -2; i <= 2; i++) g.at(i * .52, 4.55, .22, 0, 1, q => { q.ball([0, 0, 0], [.17, .17, .04], i % 2 ? '#c9713a' : '#3f7a6a', 10); });
-    for (const s of [-1, 1]) { g.cyl([s * 1.9, 4.85, 0], [s * 1.9, 3.85, 0], .02, .02, '#4d3326', 4); g.ball([s * 1.9, 3.65, 0], [.24, .29, .24], '#ffcf6b', 9, -1); }
+    const log = (t, a, p) => mix('#33241a', '#6a4f3a', noise(p[0] * 7 + p[1] * 2, p[2] * 7 + p[1]));
+    for (const s of [-1, 1]) g.at(s * 3.4, 0, 0, 0, 1, q => { q.loft([[0, -.4, 0, .75, .75], [0, 1.4, 0, .6, .6], [0, 4.6, 0, .5, .5], [0, 5, 0, .1, .1]], 12, log, 4); q.at(0, 3.6, .42, 0, 1, z => { for (const u of [-1, 1]) { z.ball([u * .22, .1, .05], [.22, .2, .14], '#120c08', 10); z.ball([u * .22, .08, .14], [.12, .1, .06], '#ffa22e', 9, -.95); z.loft([[u * .04, .16, .2, .06, .05], [u * .28, .36, .18, .09, .07], [u * .55, .75, 0, .02, .02]], 6, '#54402f', 3); } z.loft([[0, .02, .14, .07, .08], [0, -.18, .24, .05, .07], [0, -.4, .18, .01, .01]], 6, '#2b211b', 3); }); for (let k = 0; k < 3; k++) q.loft([[0, 1 + k * .22, 0, .66, .66], [0, 1.08 + k * .22, 0, .66, .66]], 12, k === 1 ? '#8f4a30' : '#8a7a58', 1); for (let i = 0; i < 9; i++) q.at(r(-.9, .9), .05, r(-.9, .9), r(TAU), 1, z => Prop.rock(z, r, '#736d66', r(.25, .5))); });
+    g.loft([[-4.3, 4.5, 0, .2, .2], [0, 4.85, 0, .24, .24], [4.3, 4.5, 0, .2, .2]], 8, log, 4, [0, 0, 1]); g.loft([[-3.6, 5.3, 0, .12, .12], [0, 5.75, 0, .16, .16], [3.6, 5.3, 0, .12, .12]], 7, log, 4, [0, 0, 1]);
+    for (const s of [-1, 1]) g.loft([[s * .3, 5.2, .1, .16, .16], [s * 1.6, 5.7, .4, .13, .13], [s * 2.5, 7.1, .3, .02, .02]], 7, '#b7a67e', 5); for (let i = -3; i <= 3; i++) g.at(i * .62, 4.6, .15, 0, 1, q => q.quad([-.2, 0, 0], [.2, 0, 0], [.03, -.75 - (i & 1) * .25, .05], [-.05, -.8 - (i & 1) * .25, .05], i & 1 ? '#8f4a30' : '#7d6a50', .15));
+    for (const s of [-1, 1]) { g.cyl([s * 2.3, 4.7, .1], [s * 2.3, 3.9, .1], .018, .018, '#2b211b', 4); g.ball([s * 2.3, 3.7, .1], [.17, .23, .17], '#ffb554', 8, -1); }
   },
-  well(g, r) { for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; g.at(Math.cos(t) * 1.15, .3, Math.sin(t) * 1.15, -t, 1, q => Prop.rock(q, r, '#a09a90', .42)); } g.cyl([0, .1, 0], [0, .55, 0], 1.05, 1.05, '#4fa6b8', 16); for (const s of [-1, 1]) g.cyl([s * 1.15, 0, 0], [s * 1.15, 2.2, 0], .09, .08, '#74492f', 6); g.cyl([-1.3, 2.15, 0], [1.3, 2.15, 0], .08, .08, '#74492f', 6); g.cyl([0, 2.1, 0], [0, 3, 0], 1.7, .05, '#3f7a6a', 10); g.cyl([0, 2.1, 0], [0, 1.3, 0], .02, .02, '#d8c8a8', 4); g.cyl([0, 1.05, 0], [0, 1.35, 0], .18, .22, '#a8703f', 8); },
-  stall(g, r, c) { for (const x of [-1, 1]) for (const z of [-.6, .6]) g.cyl([x * 1.1, 0, z], [x * 1.1, 1.9, z], .05, .05, '#74492f', 5); for (let i = 0; i < 6; i++) g.quad([-1.35 + i * .45, 1.8, .95], [-.9 + i * .45, 1.8, .95], [-.9 + i * .45, 2.25, -.8], [-1.35 + i * .45, 2.25, -.8], i % 2 ? '#f6ecd2' : c); g.box([0, .7, .3], [2.3, .12, .8], '#b98d5c'); g.box([0, .35, .3], [2.1, .6, .6], '#8a5c38'); for (let i = 0; i < 12; i++) g.ball([-.95 + (i % 6) * .38, .84, .15 + (i / 6 | 0) * .3], .12, ['#d9573f', '#f2c14e', '#7fae4c'][i % 3], 7); },
+  well(g, r) { for (let i = 0; i < 12; i++) { const t = i / 12 * TAU; g.at(Math.cos(t) * 1.15, .3, Math.sin(t) * 1.15, -t, 1, q => Prop.rock(q, r, '#a09a90', .42)); } g.cyl([0, .1, 0], [0, .55, 0], 1.05, 1.05, '#4fa6b8', 16); for (const s of [-1, 1]) g.cyl([s * 1.15, 0, 0], [s * 1.15, 2.2, 0], .09, .08, '#74492f', 6); g.cyl([-1.3, 2.15, 0], [1.3, 2.15, 0], .08, .08, '#74492f', 6); g.cyl([0, 2.1, 0], [0, 3, 0], 1.7, .05, '#5c4a2c', 10); g.cyl([0, 2.1, 0], [0, 1.3, 0], .02, .02, '#d8c8a8', 4); g.cyl([0, 1.05, 0], [0, 1.35, 0], .18, .22, '#a8703f', 8); },
+  stall(g, r, c) { for (const x of [-1, 1]) for (const z of [-.6, .6]) g.cyl([x * 1.1, 0, z], [x * 1.1, 1.9, z], .05, .05, '#74492f', 5); for (let i = 0; i < 6; i++) g.quad([-1.35 + i * .45, 1.8, .95], [-.9 + i * .45, 1.8, .95], [-.9 + i * .45, 2.25, -.8], [-1.35 + i * .45, 2.25, -.8], i % 2 ? '#a8977a' : mix(c, '#3a281b', .4)); g.box([0, .7, .3], [2.3, .12, .8], '#b98d5c'); g.box([0, .35, .3], [2.1, .6, .6], '#8a5c38'); for (let i = 0; i < 12; i++) g.ball([-.95 + (i % 6) * .38, .84, .15 + (i / 6 | 0) * .3], .12, ['#8f3a2c', '#b08a3c', '#5f7a3a'][i % 3], 7); },
   portal(g, r, c) { for (const s of [-1, 1]) { g.at(s * 1.9, 0, 0, 0, 1, q => { for (let i = 0; i < 4; i++) q.at(r(-.08, .08), .3 + i * .62, r(-.08, .08), r(TAU), 1, z => Prop.rock(z, r, i % 2 ? '#8f8a82' : '#a59e93', .62 - i * .09)); q.ball([0, 2.75, 0], [.2, .24, .2], c, 9, -1); }); } }
 };
 const Sign = {
@@ -242,3 +259,5 @@ const Sign = {
   leaf(g) { g.ball([0, 0, .06], [.42, .42, .05], '#ffffff', 16); g.box([0, 0, .13], [.15, .5, .06], '#d9483b'); g.box([0, 0, .13], [.5, .15, .06], '#d9483b'); },
   egg(g) { g.ball([0, -.02, .1], [.27, .36, .1], b => Math.sin(b[1] * 9 + Math.sin(b[0] * 9)) > .4 ? '#e88f6a' : '#fff4dc', 16); }
 };
+
+Prop.jar = g => { g.loft([[0, -.05, 0, .14, .14], [0, .16, 0, .24, .24], [0, .36, 0, .18, .18], [0, .44, 0, .12, .12], [0, .5, 0, .15, .15]], 12, (t, a, p) => Math.abs(p[1] - .22) < .035 ? '#d8b468' : '#7a4630', 3); g.ball([0, .52, 0], [.1, .06, .1], '#ffd27a', 8, -1); };
