@@ -1,4 +1,4 @@
-# 달깃 연대기 — Claude Code 작업 지침
+# 다이노 에이지 — Claude Code 작업 지침
 
 오리지널 3D 턴제 공룡 육성 RPG. 순수 JavaScript + WebGL2로 직접 만든 엔진이며 실행용 외부 라이브러리는 없다.
 처음이면 `docs/HANDOFF.md`를 먼저 읽는다.

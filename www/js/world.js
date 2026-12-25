@@ -13,14 +13,14 @@ const CHIEF = { id: 'chief', n: '촌장 해오름', who: '해오름', x: 2.6, z:
 
 const ZONES = {
   village: {
-    n: '올빼미 마을', half: 46, seed: 7, town: 1, env: { gl: [0, 1], sun: [.75, .42, .42], lc: [2.2, 1.45, .8], sky: [.3, .36, .5], gr: [.17, .13, .1], fog: [.78, .52, .34], fr: [30, 120], top: [.13, .24, .42], cl: .8 }, amb: { n: 60, c: [1, .86, .5], fall: .15, wind: .3, s: .075, glow: 1 }, spawn: [0, 24, PI],
+    n: '우르하라', half: 46, seed: 7, town: 1, env: { gl: [0, 1], sun: [.75, .42, .42], lc: [2.2, 1.45, .8], sky: [.3, .36, .5], gr: [.17, .13, .1], fog: [.78, .52, .34], fr: [30, 120], top: [.13, .24, .42], cl: .8 }, amb: { n: 60, c: [1, .86, .5], fall: .15, wind: .3, s: .075, glow: 1 }, spawn: [0, 24, PI],
     exits: [{ to: 'field', x: 0, z: 39, at: [0, -57, 0], n: '바람결 들판', c: '#8cc152' }], gc: ['#5a7236', '#808a46', '#9c8160', '#55553a'],
     h(x, z) { const d = Math.hypot(x, z + 2), e = smooth(25, 42, d) * (1 - smooth(7, 3.5, Math.abs(x)) * smooth(10, 20, z)); return e * (4 + fbm(x * .08 + 5, z * .08) * 6) + (fbm(x * .3, z * .3) - .5) * .18; },
     path(x, z) { let d = Math.min(segD(x, z, 0, 50, 0, 0) - 1.9, dist2(x, z, 0, 9) - 6.5); for (const s of SHOPS) d = Math.min(d, segD(x, z, 0, 9, s.x * .82, s.z + (s.z > 9 ? -1 : 1)) - 1.2); return d; }
   },
   field: {
     n: '바람결 들판', half: 72, seed: 21, lv: [1, 12], env: { gl: [0, 1], sun: [.7, .5, .3], lc: [2.05, 1.6, 1.05], sky: [.32, .42, .56], gr: [.16, .16, .1], fog: [.6, .66, .62], fr: [34, 122], top: [.12, .28, .5], cl: .9 }, amb: { n: 70, c: [1, .97, .85], fall: .25, wind: 1.1, s: .06, al: .8 }, spawn: [0, -57, 0],
-    exits: [{ to: 'village', x: 0, z: -64, at: [0, 31, PI], n: '올빼미 마을', c: '#ffc861' }, { to: 'mount', x: 63, z: 8, at: [-55, 0, PI / 2], n: '붉은턱 산지', c: '#e2572b', lv: 10 }, { to: 'snow', x: -63, z: 14, at: [55, 0, -PI / 2], n: '흰숨 설원', c: '#8fdcf2', lv: 22 }], gc: ['#54762f', '#7f9040', '#9a8159', '#5c5840'], lord: { sp: 9, lv: 14, x: 2, z: 57 }, pond: [-22, -16, 12],
+    exits: [{ to: 'village', x: 0, z: -64, at: [0, 31, PI], n: '우르하라', c: '#ffc861' }, { to: 'mount', x: 63, z: 8, at: [-55, 0, PI / 2], n: '붉은턱 산지', c: '#e2572b', lv: 10 }, { to: 'snow', x: -63, z: 14, at: [55, 0, -PI / 2], n: '흰숨 설원', c: '#8fdcf2', lv: 22 }], gc: ['#54762f', '#7f9040', '#9a8159', '#5c5840'], lord: { sp: 9, lv: 14, x: 2, z: 57 }, pond: [-22, -16, 12],
     h(x, z) { let h = fbm(x * .035 + 3, z * .035) * 7 - 2.4 + fbm(x * .12, z * .12) * .9; h *= smooth(6, 20, dist2(x, z, 0, -62)); h = lerp(h, .9, smooth(10, 4, this.path(x, z)) * .75); const p = this.pond; h = lerp(-1.7, h, smooth(p[2] - 5, p[2] + 5, dist2(x, z, p[0], p[1]))); return h; },
     path(x, z) { const w = Math.sin(z * .09) * 3; return Math.min(segD(x - w, z, 0, -72, 0, 57), segD(x, z + Math.sin(x * .1) * 2, 0, 6, 72, 8), segD(x, z + Math.sin(x * .1) * 2, 0, 6, -72, 14)) - 1.7; }
   },

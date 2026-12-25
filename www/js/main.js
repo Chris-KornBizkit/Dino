@@ -59,7 +59,7 @@ const Game = {
   /** later: 다른 대사가 먼저 나올 때는 엔딩을 그 뒤로 미룬다 */
   checkQuest(later) { const p = this.p; let q; while ((q = QUESTS[p.quest]) && this.qProg() >= q.n) { p.quest++; const t = []; for (const k in q.r) { if (k === 'gold') { p.gold += q.r[k]; t.push(`조개 ${num(q.r[k])}`); } else { p.bag[k] = (p.bag[k] || 0) + q.r[k]; t.push(`${ITEMS[k].n} ${q.r[k]}`); } } UI.toast(`임무 완료: ${q.t}`); UI.toast('보상 ' + t.join(', ')); Snd.play('up'); } if (!later) this.ending(); },
   /** 모든 임무를 마치면 엔딩을 한 번만 보여준다 */
-  ending() { const p = this.p; if (p.quest < QUESTS.length || p.ended) return; p.ended = true; UI.talk('올빼미나무', '세 조각이 하늘로 돌아가 다시 둥근 달이 되었다. 사람과 공룡이 같은 꿈을 꾸던 밤이, 마을에 돌아왔다.'); this.save(); },
+  ending() { const p = this.p; if (p.quest < QUESTS.length || p.ended) return; p.ended = true; UI.talk('달지기나무', '세 조각이 하늘로 돌아가 다시 둥근 달이 되었다. 사람과 공룡이 같은 꿈을 꾸던 밤이, 마을에 돌아왔다.'); this.save(); },
   /** 임무 목적지로 자동 이동. 다른 지역이면 출구부터 찾아간다 */
   goQuest() {
     const q = QUESTS[this.p.quest]; this.guide = false; if (!q || this.st !== 'play' || Battle.on) return; const z = World.id, k = q.k; if (k === 'talk') { if (z === 'village') return this.walkTo(CHIEF.x, CHIEF.z, { npc: 'chief' }); return this.toZone('village'); }

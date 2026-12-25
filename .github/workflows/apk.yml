@@ -55,5 +55,5 @@ jobs:
           N: ${{ github.run_number }}
         run: |
           V=$(node -p "require('./package.json').version")
-          cp android/app/build/outputs/apk/release/app-release.apk "moonfeather-$V-$N.apk"
-          gh release create "v$V-$N" "moonfeather-$V-$N.apk" --target "$GITHUB_SHA" --title "달깃 연대기 $V ($N)" --generate-notes
+          cp android/app/build/outputs/apk/release/app-release.apk "dino-age-$V-$N.apk"
+          gh release create "v$V-$N" "dino-age-$V-$N.apk" --target "$GITHUB_SHA" --title "다이노 에이지 $V ($N)" --generate-notes
