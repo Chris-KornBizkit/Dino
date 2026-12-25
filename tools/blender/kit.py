@@ -134,10 +134,15 @@ def fbm(P, f, n=2):
     return o
 def join(objs): active(objs[0]); [q.select_set(True) for q in objs]; bpy.ops.object.join() if len(objs) > 1 else None; return objs[0]
 
-def unwrap_bake(o, low, big, TS=1024, cage=.012, ray=.03):
-    """low 를 펴고 o 의 색, 결, 그늘을 그림으로 옮긴다. big(점들) 은 조각을 얼마나 크게 담을지"""
-    active(low); bpy.ops.object.shade_smooth(); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.002, area_weight=0); bpy.ops.object.mode_set(mode='OBJECT')
-    m = low.data; uv = np.zeros(len(m.loops) * 2, np.float32); m.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); li = np.zeros(len(m.loops), np.int32); m.loops.foreach_get('vertex_index', li); V = verts(m); T_ = np.arange(len(li)).reshape(-1, 3); key = {}; pid = [key.setdefault((v, *u), len(key)) for v, u in zip(li.tolist(), np.round(uv * 1e5).astype(int).tolist())]; root = list(range(len(key)))
+def unwrap_bake(o, low, big, TS=1024, cage=.012, ray=.03, group=None):
+    """low 를 펴고 o 의 색, 결, 그늘을 그림으로 옮긴다. big(점들) 은 조각을 얼마나 크게 담을지.
+    group(점들) 이 번호를 주면 번호마다 따로 편다. 손과 배처럼 앞뒤로 겹쳐 보이는 부위가 그림 한 자리를 나눠 쓰지 않게 한다"""
+    active(low); bpy.ops.object.shade_smooth(); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT'); m = low.data; li = np.zeros(len(m.loops), np.int32); m.loops.foreach_get('vertex_index', li); V = verts(m); F3 = li.reshape(-1, 3); GR = np.zeros(len(F3), int) if group is None else group(V)[F3].max(1); UV = np.zeros((len(li), 2), np.float32)
+    for g in np.unique(GR):
+        k = GR == g; m.polygons.foreach_set('select', k); bpy.context.tool_settings.mesh_select_mode = (False, False, True); m.update(); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.002, area_weight=0); bpy.ops.object.mode_set(mode='OBJECT'); m = low.data; uv = np.zeros(len(li) * 2, np.float32); m.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); L_ = np.repeat(k, 3)
+        if group is not None: t_ = uv.reshape(-1, 3, 2)[k]; p_ = V[F3[k]]; e1, e2 = t_[:, 1] - t_[:, 0], t_[:, 2] - t_[:, 0]; uv = uv * math.sqrt(np.linalg.norm(np.cross(p_[:, 1] - p_[:, 0], p_[:, 2] - p_[:, 0]), axis=1).sum() / max(1e-9, np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum())) * .1 + [g * 2, 0]  # 번호마다 다른 배율을 실제 크기에 맞춘다
+        UV[L_] = uv[L_]
+    uv = UV; T_ = np.arange(len(li)).reshape(-1, 3); key = {}; pid = [key.setdefault((v, *u), len(key)) for v, u in zip(li.tolist(), np.round(uv * 1e5).astype(int).tolist())]; root = list(range(len(key)))
     def find(a):
         while root[a] != a: root[a] = root[root[a]]; a = root[a]
         return a

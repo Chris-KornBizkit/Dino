@@ -23,9 +23,11 @@ def part(p, off):
     pad = b'\0' * (-(off + len(vb)) % 4); return vb + pad + ib + b'\0' * (-len(ib) % 4), [off, len(key), off + len(vb) + len(pad), len(idx) // 3]
 
 A, ha = part('', 0); L, hl = part('l_', len(A))
-def webp(a, q): f = io.BytesIO(); Image.fromarray((np.clip(a, 0, 1) * 255).round().astype('uint8')).save(f, 'WEBP', quality=q, method=6); return f.getvalue()
+def webp(a, q): f = io.BytesIO(); Image.fromarray((np.clip(a, 0, 1) * 255).round().astype('uint8')).save(f, 'WEBP', quality=q, method=6, exact=True); return f.getvalue()
 ao = np.clip(d['ao'][..., :1], 0, 1); col = np.clip(d['col'], 0, 1) * (.64 + .36 * ao ** .8) * np.array([1, 1, 1]); n = d['nrm'] * 2 - 1; n = np.stack([n[..., 0], n[..., 2], -n[..., 1]], -1); l = np.linalg.norm(n, axis=-1, keepdims=True); n = np.where(l > .2, n / np.maximum(l, .01), [0, 1, 0])
-q = (86, 88) if 'meta' not in d else (82, 80); c, m = webp(col ** (1 / 2.2), q[0]), webp(n * .5 + .5, q[1])
+q = (86, 88) if 'meta' not in d else (82, 80); n = n * .5 + .5; g = d['glow'] if 'glow' in d else np.zeros(1)
+if g.max() > .05: n = np.concatenate([n, 1 - .8 * np.clip(g, 0, 1)[..., None]], -1)  # 스스로 빛나는 정도는 결 그림의 투명도에 담는다
+c, m = webp(col ** (1 / 2.2), q[0]), webp(n, q[1])
 if 'meta' in d: M = json.loads(str(d['meta']))
 else: hp, hs = np.array([0, 1.74, .82]), .94; M = dict(eye=[*((d['EYE'] - hp) / hs).round(4).tolist(), round(float(d['ER']) / hs, 4)], seat=1.56, line='#123c48', lid='#2fb3a4')  # sculpt.py 로 빚은 메갈로사르
 out = dict(hi=ha, lo=hl, box=[lo.round(5).tolist(), hi.round(5).tolist()], bones=d['bones'].tolist(), **M, cones=json.loads(str(d['cones'])), bin=b64(A + L), col='data:image/webp;base64,' + b64(c), nrm='data:image/webp;base64,' + b64(m))
