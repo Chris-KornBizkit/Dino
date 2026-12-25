@@ -126,6 +126,18 @@ function rollGrowth(sp) {
 }
 /** 공·방·순 합과 체력을 정해진 범위에 맞춘다 */
 function fitGrowth(g) { const s = g[0] + g[1] + g[2], t = clamp(s, 4.5, 5.3), d = (t - s) / 3; return [...g.slice(0, 3).map(x => Math.max(.3, x + d)), clamp(g[3], 9.5, 12)].map(x => Math.round(x * 100) / 100); }
+/* 우두머리: big 큰 공격, cry 예고 문구, every 다음 큰 공격까지의 차례, snap 끊는 데 필요한 피해(최대 체력 비율), hp·atk 배율 */
+const LORDS = [
+  { big: { n: '달빛 물기', t: 'one', pw: 2.7 }, cry: '숨을 깊이 들이마신다!', every: 2, snap: .17, hp: 5.6, atk: 2 },
+  { big: { n: '불꽃 폭풍', t: 'all', pw: 1.45, el: 'fire', burn: .7 }, cry: '목구멍에서 불길이 끓는다!', every: 2, snap: .17, hp: 5, atk: 1.7, heat: .06, hot: 6 },
+  { big: { n: '얼어붙는 밤', t: 'all', pw: 1.4, el: 'ice', stun: .3, slow: .6 }, cry: '온몸에 서리가 모여든다!', every: 2, snap: .16, hp: 3.9, atk: 1.06, shell: 4, soak: .45 }
+];
+/* 들판의 공룡: 처음에는 그대로, lv[0]부터 lv[1]까지 조금씩 세진다 */
+const FOE = { lv: [5, 16], hp: 1.4, atk: 1.35 };
+/* 달이 돌아온 뒤 다시 겨룰 수 있는 우두머리의 레벨 */
+const ECHO = [52, 56, 60];
+/* 난이도: 상대의 체력과 공격, 보상 배율 */
+const HARD = [{ n: '편안하게', d: '상대가 약해집니다', hp: .82, atk: .8, r: 1 }, { n: '보통', d: '알맞은 난이도입니다', hp: 1, atk: 1, r: 1 }, { n: '도전', d: '상대가 강해지고 보상이 30% 늘어납니다', hp: 1.25, atk: 1.15, r: 1.3 }];
 /* 알: 품을 수 있는 수, 필요한 온기, 이길 때와 1m 걸을 때 오르는 온기, 짝짓기 레벨과 값[기본, 두 마리 레벨 합마다], 전투에서 얻을 확률 */
 const NEST = { max: 3, need: 100, win: 7, walk: .06, lv: 10, gold: [150, 25], drop: .035 };
 /* 각성 단계마다 필요한 것. 한 단계에 모든 능력이 AWK 만큼 오른다 */

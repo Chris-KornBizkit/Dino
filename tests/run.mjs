@@ -1,4 +1,4 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [story] [nest] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [story] [nest] [boss] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
@@ -9,12 +9,13 @@
 //   room    건물 16곳에 걸어 들어가 말을 걸고 나오는지, 안에서 저장해도 마을에서 이어지는지
 //   story   주민의 부탁 전부를 받고 해내고 보상받기, 저장, 길 안내, 결말
 //   nest    알 품기와 깨우기, 짝짓기, 각성, 놓아주기와 그 저장
+//   boss    큰 공격 예고와 끊기, 방어, 우두머리마다 다른 버릇, 난이도, 달그림자
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'nest', 'skin'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'nest', 'boss', 'skin'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -204,12 +205,37 @@ const T = {
       Game.enter('field', ZONES.field.spawn); Game.startBattle({ sp: 0, lv: 3 }); const u = Battle.units.find(u => u.d === d); o.fight = u.en === 5 && u.aw === 3 && Battle.units.filter(u => u.foe).every(u => !u.aw && u.en === 2); return o;
     }); await quit(g.p); ok(r.breed, '짝짓기 2000번: 정해진 성장률과 기술만 나옴'); ok(r.gen, '세대를 거치면 좋아지되 한도가 있음'); ok(r.dis && r.paid, '두 마리를 골라야 짝지을 수 있고 값을 치름'); ok(r.early && r.wins > 5 && r.wins < 25, '이기면 알이 따뜻해짐', `${r.wins}번`); ok(r.dot && r.hatch && r.skill, '깨우면 물려받은 기술을 가진 새끼가 나옴', [r.dot, r.hatch, r.skill].join()); ok(r.low && r.awake, '각성 세 단계: 레벨·재료·능력치'); ok(r.save && r.save2, '알·각성·기술이 저장됨', [r.save, r.save2].join()); ok(r.keep && r.free && r.mine, '놓아주기는 물어본 뒤에만, 우리의 공룡만'); ok(r.evil, '이상한 기록은 걸러 냄'); ok(r.shop, '달빛가루는 팔지 않음'); ok(r.fight, '각성한 만큼 기운을 더 갖고 싸움'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
   },
+  async boss() {
+    const g = await open(), { p, step, until } = g; const r = await p.evaluate(async () => {
+      UI.show('#title', false); const o = {}, P = Game.p = Game.fresh(1, '나래'); P.stats.talk = 1; P.quest = 3; P.lv = 14; P.team = [makeDino(8, 13), makeDino(3, 13), makeDino(12, 13)]; Game.healAll(); P.opt.auto = true; P.opt.notime = true; const draw = R.render; R.render = () => { };
+      const stop = () => { Battle.waits.length = 0; Battle.done = 'x'; Battle.close(); UI.cmdDone = null; Game.st = 'play'; }, pump = async n => { for (let i = 0; i < n && Battle.on; i++) { for (const w of Battle.waits.splice(0)) { w.fn && w.fn(1); w.r(); } for (let k = 0; k < 14; k++) await 0; if (i % 40 === 0) await new Promise(r => setTimeout(r)); } };
+      const start = (i, lv) => { const z = ['field', 'mount', 'snow'][i]; if (World.id !== z) { World.load(z); Game.enter(z, ZONES[z].spawn); } Game.healAll(); P.hp = heroStat(P).hp; Game.startBattle({ sp: World.Z.lord.sp, lv: lv || World.Z.lord.lv, lord: { i, ...World.Z.lord } }); Battle.waits.length = 0; return Boss.of(Battle); };
+      /* 세 우두머리 모두 큰 공격은 반드시 예고 다음 차례에만 나온다 */
+      const ex = Boss.exec, seq = [[], [], []]; o.order = true; UI.battleResult = async () => { }; const keep = Game.afterBattle; Game.afterBattle = () => { };
+      for (let i = 0; i < 3; i++) for (let n = 0; n < 3; n++) { let was = false; Boss.exec = function (b, u, a) { seq[i].push(a.k); if (a.k === 'big' && !was) o.order = false; if (a.k !== 'call') was = a.k === 'charge'; return ex.call(this, b, u, a); }; P.lords = [0, 0, 0]; Game.healAll(); start(i); for (const x of Battle.units) x.hp = x.st.hp = x.st.hp * (x.foe ? 1 : 3); Battle.fled = false; Battle.waits.push({ t: 0, r: () => { } }); Battle.run().catch(() => { }); await pump(500); if (Battle.on) stop(); }
+      Boss.exec = ex; o.big = seq.every(s => s.includes('charge') && s.includes('big')); P.lords = [0, 0, 0]; P.team.length = 3; P.lv = 14;
+      /* 끊기: 필요한 만큼 때리면 쉬고 약해진다 */
+      let u = start(1); Boss.setHeat(u, 5); const hot = u.st.atk > u.atk0; u.charge = { need: 100, got: 0, t: null }; Boss.press(Battle, u, 60, 1); const still = !!u.charge; Boss.press(Battle, u, 30, 1.3); o.snap = hot && still && !u.charge && u.stun === 1 && u.buf.def.v < 1 && u.heat === 0 && u.st.atk === u.atk0; stop();
+      /* 방어하면 큰 공격이 절반보다 덜 아프다 */
+      const dmg = async guard => { let sum = 0; for (let n = 0; n < 24; n++) { const B = start(0), t = Battle.units[0]; t.hp = t.st.hp = 99999; t.guard = guard; B.charge = { need: 1e9, got: 0, t }; const e = Boss.exec(Battle, B, { k: 'big' }); await pump(12); await e; sum += 99999 - t.hp; stop(); } return sum / 24; }, open_ = await dmg(false), shut = await dmg(true); o.guard = shut < open_ * .45 && shut > 0; o.gv = [Math.round(open_), Math.round(shut)];
+      /* 얼음 갑옷: 피해를 줄이고, 불에는 두 배로 깎이며, 깨진 뒤에는 그대로 맞는다 */
+      u = start(2); const n0 = u.shell; const s1 = Boss.soak(Battle, u, 100, 'leaf'), n1 = u.shell; Boss.soak(Battle, u, 100, 'fire'); const n2 = u.shell; while (u.shell) Boss.soak(Battle, u, 1, 'leaf'); o.shell = n0 === LORDS[2].shell && s1 === 45 && n1 === n0 - 1 && n2 === n0 - 3 && Boss.soak(Battle, u, 100, 'leaf') === 100; stop();
+      /* 무리를 다시 부른다 */
+      u = start(0); const pals = Battle.units.filter(x => x.foe && !x.lord); for (const x of pals) { x.hp = 0; x.gone = true; } const c = Boss.exec(Battle, u, { k: 'call' }); await pump(12); await c; o.call = pals.length === 2 && pals.every(x => x.hp > 0 && !x.gone) && Battle.E().length === 3; stop();
+      /* 난이도: 설정에서 바꾸면 상대만 달라지고 저장된다 */
+      const hp = []; UI.menu('set'); for (let i = 0; i < 3; i++) { $('[data-a=hard]').click(); UI.close(); u = start(0); hp[P.hard] = [u.st.hp, Battle.units[0].st.hp]; stop(); UI.menu('set'); } UI.close(); o.hard = P.hard === 1 && hp[0][0] < hp[1][0] && hp[1][0] < hp[2][0] && hp[0][1] === hp[2][1]; P.hard = 2; o.save = Game.sanitize(JSON.parse(JSON.stringify(P))).hard === 2 && Game.sanitize({ ...JSON.parse(JSON.stringify(P)), hard: 'x' }).hard === 1 && Game.sanitize({ ...JSON.parse(JSON.stringify(P)), hard: undefined }).hard === 1; P.hard = 1;
+      /* 달그림자: 달이 돌아온 뒤에만, 정해진 레벨로 나타나고 공룡을 또 주지 않는다 */
+      const lord = () => { Game.enter('field', ZONES.field.spawn); return Game.wild.find(w => w.lord); }; World.load('field'); P.lords = [1, 0, 0]; P.quest = 5; o.none = !lord(); P.quest = MOON_Q; P.lords = [1, 1, 1]; const w = lord(); o.echo = !!w && w.lv === ECHO[0] && w.lord.echo === true; Game.startBattle(w); Battle.waits.length = 0; const have = P.team.length + P.ranch.length; for (const x of Battle.units) if (x.foe) x.hp = 0; const f = Battle.finish('win'); await pump(20); await f; o.once = P.team.length + P.ranch.length === have && (P.bag.dust || 0) >= DUST.lord; if (Battle.on) stop();
+      Game.afterBattle = keep; R.render = draw; P.opt.auto = false; P.quest = 3; P.lords = [0, 0, 0]; Game.healAll(); World.load('field'); Game.enter('field', ZONES.field.spawn); Game.startBattle({ sp: 9, lv: 14, lord: { i: 0, ...World.Z.lord } }); Battle.units.forEach(u => { u.ct = u.hero ? 0 : 9999; }); return o;
+    }); await until(() => !!UI.cmdDone); const ui = await p.evaluate(() => { const u = Boss.of(Battle), h = Battle.units[0]; u.charge = { need: 100, got: 40, t: h }; UI.battleTags(); const a = Boss.tip(Battle, h); UI.acts.bback(); return { tip: $('#cmd .tip.warn')?.textContent || '', bar: !!$('#cmd .tip.warn .bar'), tag: $('#tags').textContent.includes('위험') && $('#boss').textContent.includes('끊기 40%') && !$('#boss').hidden, a: !!a }; }); await quit(p);
+    ok(r.order && r.big, '큰 공격은 언제나 예고한 다음에만 나옴'); ok(r.snap, '몰아치면 큰 공격이 끊기고 우두머리가 지침'); ok(r.guard, '방어하면 큰 공격을 버팀', r.gv.join(' → ')); ok(r.shell, '얼음 갑옷은 맞을수록, 불에는 더 빨리 깨짐'); ok(r.call, '알로사우란이 쓰러진 무리를 다시 부름'); ok(r.hard && r.save, '난이도를 바꾸면 상대만 달라지고 저장됨'); ok(r.none && r.echo && r.once, '달그림자는 달이 돌아온 뒤에만', [r.none, r.echo, r.once].join()); ok(ui.tip.includes('이쪽을') && ui.bar && ui.tag, '큰 공격 준비를 화면에서 알려 줌', ui.tip); ok(!g.err.length, '오류 없음', g.err[0]); await g.close(); void step;
+  },
   async balance() {
     const g = await open(), r = await g.p.evaluate(async () => {
       UI.battleResult = async l => { window.LG = l; }; for (const k of ['battleTags', 'pop', 'banner', 'toast', 'battleOrder', 'talk', 'bond', 'rideBtn']) UI[k] = () => { }; drawModel = () => { }; animate = () => { }; Game.go = async () => { }; World.load('field'); World.load = id => { World.Z = ZONES[id]; World.Z.id = World.id = id; }; World.buildArena = () => { };
       const fight = async w => { Game.startBattle(w); let n = 0; while (Battle.on && n++ < 9000) { for (const w of Battle.waits.splice(0)) { w.fn && w.fn(1); w.r(); } for (let i = 0; i < 14; i++) await 0; if (n % 50 === 0) await new Promise(r => setTimeout(r)); } return LG.res === 'win'; }, out = [];
       for (const k in WTYPE) { const row = [WTYPE[k].n]; for (const [lv, z, sp, i, t] of [[13, 'field', 9, 0, 2], [25, 'mount', 19, 1, 4], [37, 'snow', 29, 2, 5]]) { World.load(z); let w = 0; for (let r = 0; r < 10; r++) { const p = Game.p = Game.fresh(1, 't'); Object.assign(p, { lv, quest: 8, ended: true, pts: { atk: lv, def: lv - 2, spd: 0, hp: 0 }, eq: { w: `w${t}-${k}`, a: 'a' + t, c: null } }); p.stats.talk = 1; p.opt.auto = true; p.team = [0, 1, 2].map(() => makeDino(pick(SP.filter(s => s.z === z && s.w > 4)).id, lv - 1)); Game.healAll(); Game.st = 'play'; Object.assign(Game, { pc: { x: 0, z: 0, y: 0, ry: 0 }, npcs: [], pens: [], wild: [] }); if (await fight({ sp, lv: World.Z.lord.lv, lord: { i, ...World.Z.lord } })) w++; } row.push(w); } out.push(row); } return out;
-    }); for (const [n, ...w] of r) ok(w.every(x => x >= 5), `${n}: 우두머리 승률 ${w.map(x => x * 10 + '%').join(' / ')}`); await g.close();
+    }); for (const [n, ...w] of r) ok(w.every(x => x >= 2), `${n}: 우두머리 승률 ${w.map(x => x * 10 + '%').join(' / ')}`); /* 권장 레벨의 자동 전투는 이길 만하되 거저 이기지는 않아야 한다 */ for (let i = 1; i < 4; i++) { const a = r.reduce((s, x) => s + x[i], 0) / r.length * 10; ok(a >= 45 && a <= 93, `${['들판', '산지', '설원'][i - 1]} 우두머리 전체 승률`, Math.round(a) + '%'); } await g.close();
   }
 };
 const sort = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map(k => [k, sort(o[k])])) : Array.isArray(o) ? o.map(sort) : o;
