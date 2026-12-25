@@ -99,7 +99,7 @@ const Battle = {
   rain(k, T, n) { for (let i = 0; i < n; i++) { const t = T[i % T.length], x = t.pos[0] + rand(-.8, .8), z = t.pos[2] + rand(-.7, .7); this.wait(i * .022).then(() => this.fly(k, .26, q => [x + (1 - q) * 1.2, lerp(6.5, .15, q), z + (1 - q) * 1.6], { s: k === 'shard' ? rand(.7, 1.3) : 1 })); } },
   bolt(t) { const B = [t.pos[0], 0, t.pos[2]]; this.effect('bolt', B, 1, .16, rand(TAU)); this.effect('ring', [B[0], .08, B[2]], 2.4, .35); },
   /** 박자 고리: 맞춰 누르면 아군 공격은 강해지고, 적의 공격은 막아낸다 */
-  timing(u, t) { if (Game.p.opt.auto || Game.p.opt.notime) return this.wait(.3).then(() => 1); return UI.ring(t, !!u.foe).then(q => { const v = u.foe ? [1, .72, .4][q] : [1, 1.15, 1.35][q]; if (u.foe && q) { t.m.guard = 1; setTimeout(() => { t.m.guard = 0; }, 700); if (q === 2) this.gain(12); } return v; }); },
+  timing(u, t) { if (Game.p.opt.auto || Game.p.opt.notime) return this.wait(.3).then(() => 1); const id = u.foe ? 'block' : 'ring', first = Guide.need(id); return (first ? Guide.ring(this, id, t) : Promise.resolve()).then(() => UI.ring(t, !!u.foe, first ? 1.7 : 1)).then(q => { const v = u.foe ? [1, .72, .4][q] : [1, 1.15, 1.35][q]; if (u.foe && q) { t.m.guard = 1; setTimeout(() => { t.m.guard = 0; }, 700); if (q === 2) this.gain(12); } return v; }); },
   /** 합동 공격: 유대가 가득 차면 아군 모두가 한꺼번에 달려든다 */
   async union(u, a) {
     this.bond = 0; UI.bond(0); const P = this.A(); let t = a.tg; UI.banner('합동 공격', '#8f4a30'); Snd.play('crit'); R.flash = .4; this.foc = { u, t: u }; for (const x of P) FX.rise(x.pos, '#ffce7a', 26); await this.wait(.65);
