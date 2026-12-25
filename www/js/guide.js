@@ -15,7 +15,6 @@ const GUIDE = {
   bar: { t: '피리 불기', s: '움직이는 막대가 밝은 곳에 들어올 때 불기를 누르세요. 가운데일수록 좋습니다.', at: '#cmd .tb' },
   union: { t: '합동 공격', s: '유대가 가득 찼습니다. 모두가 한꺼번에 달려듭니다.', at: '#cmd .un', tap: 1 },
   charge: { t: '큰 공격이 옵니다', s: '우두머리가 다음 차례에 크게 때립니다. 몰아쳐서 끊기를 100%까지 채우면 멈춥니다. 어려우면 방어를 누르세요.', at: '#boss' },
-  heal: { t: '많이 다쳤어요', s: '회복을 누르면 가방의 약을 다친 순서대로 씁니다.', at: '#healB', tap: 1 },
   pts: { t: '레벨이 올랐어요', s: '능력 점수를 얻었습니다. 여기서 나눠 줄 수 있습니다.', at: '#dock [data-v=hero]', tap: 1 },
   split: { t: '능력 점수', s: '고르기 어려우면 추천대로 나누세요.', at: '#sheetB [data-a=ptAuto]', tap: 1 },
   egg: { t: '알을 얻었어요', s: '함께 걷거나 전투에서 이기면 알이 따뜻해집니다. 얼마나 따뜻한지는 공룡 메뉴에서 볼 수 있습니다.', at: '#dock [data-v=team]' },
@@ -26,7 +25,7 @@ const Guide = {
   on: '', end: null, t0: 0, ck: 0, mv: 0, mute: !!window.__noguide,
   need(id) { const p = Game.p; return !this.mute && !this.on && !!p && p.opt.tips && !p.tips.includes(id); },
   /** 예전 기록에는 본 안내가 없으므로, 이미 해 본 일은 본 것으로 친다 */
-  seen(o, p) { if (Array.isArray(o.tips)) return [...new Set(o.tips)].filter(k => typeof k === 'string' && Object.hasOwn(GUIDE, k)); const s = p.stats; return [...(s.win > 2 ? ['move', 'go', 'quest', 'atk', 'skill', 'ring', 'block', 'heal', 'pts', 'split'] : []), ...(s.tame ? ['tame', 'bar'] : []), ...(s.win > 19 ? ['union'] : [])]; },
+  seen(o, p) { if (Array.isArray(o.tips)) return [...new Set(o.tips)].filter(k => typeof k === 'string' && Object.hasOwn(GUIDE, k)); const s = p.stats; return [...(s.win > 2 ? ['move', 'go', 'quest', 'atk', 'skill', 'ring', 'block', 'pts', 'split'] : []), ...(s.tame ? ['tame', 'bar'] : []), ...(s.win > 19 ? ['union'] : [])]; },
   init() {
     const el = $('#guide'); el.addEventListener('click', e => { if (e.target.closest('[data-a]')) return; const G = GUIDE[this.on], r = $('#guideH').getBoundingClientRect(), hit = G && G.tap && r.width && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; this.ok(hit); });
   },
@@ -51,7 +50,7 @@ const Guide = {
     if (this.mute || !Game.p.opt.tips || (this.ck += dt) < .4) return; this.ck = 0; const p = Game.p, P = Game.pc, E = p.eggs;
     if (!p.stats.talk) { if (World.Z.room) return; if (this.need('move')) { this.mv = 0; this.at = [P.x, P.z]; return this.show('move'); } this.mv += .4; if (this.need('go') && (this.mv > 8 || !this.at || dist2(P.x, P.z, this.at[0], this.at[1]) > 5) && UI.ak === 'go') this.show('go'); return; } if (!p.stats.win && World.id === 'village' && this.need('quest')) return this.show('quest');
     if (E.length && this.need('hatch') && E.some(e => !e.w)) return this.show('hatch'); if (E.length && this.need('egg') && E.some(e => e.w > 0)) return this.show('egg');
-    if (p.free > 0 && this.need('pts')) return this.show('pts'); if (this.need('heal') && (p.bag.berry > 0 || p.bag.honey > 0) && (p.hp < heroStat(p).hp * .5 || p.team.some(d => d.hp > 0 && d.hp < dinoStat(d).hp * .5))) this.show('heal');
+    if (p.free > 0 && this.need('pts')) return this.show('pts');
   },
   /** 창을 열었을 때 */
   sheet(t) { if (t === 'hero' && Game.p.free > 0 && this.need('split')) this.show('split'); if (t === 'team' && Game.p.eggs.some(e => !e.w) && this.need('wake')) this.show('wake'); },

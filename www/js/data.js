@@ -67,7 +67,7 @@ const HERO = [
   { id: 'bau', n: '바우', job: '방패꾼', g: [1.7, 2.3, .9, 12], sk: ['h_wall', 'ram'], wp: 'club', wn: '몽둥이', perk: '받는 피해 10% 감소', d: '산처럼 든든한 앞줄 지킴이', look: { skin: '#c98a5e', hair: '#2c2320', cloth: '#a5492f', fur: '#e8d9b8', trim: '#c9a050', iris: '#7a4a22', stub: 1, mark: '#d8c79a', mk: 2, hs: 'short', w: 1.13, cape: 1 } },
   { id: 'narae', n: '나래', job: '창잡이', g: [2.5, 1.2, 1.4, 10.4], sk: ['h_pierce', 'bite'], wp: 'spear', wn: '창', perk: '치명타 확률 +10%', d: '한 점을 노리는 매서운 공격수', look: { skin: '#e8b48c', hair: '#8c3323', cloth: '#2f6f73', fur: '#f0e6d2', trim: '#e9a13a', iris: '#4f7f5a', f: 1, mark: '#c23f2c', mk: 1, hs: 'tail', w: .93 } },
   { id: 'sori', n: '소리', job: '피리꾼', g: [1.6, 1.4, 1.9, 10], sk: ['h_lull', 'roar'], wp: 'flute', wn: '피리봉', perk: '길들이기 성공률 +25%', d: '공룡의 마음을 여는 연주자', look: { skin: '#f0c7a0', hair: '#3b3560', cloth: '#7a5aa0', fur: '#f5efe4', trim: '#f2c94c', iris: '#6a4fa8', f: 1, mark: '#f2c94c', mk: 4, hs: 'bob', w: .9 } },
-  { id: 'daon', n: '다온', job: '약초꾼', g: [1.4, 1.8, 1.6, 11.2], sk: ['h_herb', 'sprout'], wp: 'staff', wn: '지팡이', perk: '전투가 끝나면 체력 12% 회복', d: '오래 버티게 해 주는 치유사', look: { skin: '#a8714a', hair: '#e6d3a3', cloth: '#5f8f43', fur: '#efe3c6', trim: '#d8a24a', iris: '#a8742c', f: 1, mark: '#f4ead0', mk: 3, hs: 'braid', w: .92 } },
+  { id: 'daon', n: '다온', job: '약초꾼', g: [1.4, 1.8, 1.6, 11.2], sk: ['h_herb', 'sprout'], wp: 'staff', wn: '지팡이', perk: '회복 기술 효과 +25%', d: '오래 버티게 해 주는 치유사', look: { skin: '#a8714a', hair: '#e6d3a3', cloth: '#5f8f43', fur: '#efe3c6', trim: '#d8a24a', iris: '#a8742c', f: 1, mark: '#f4ead0', mk: 3, hs: 'braid', w: .92 } },
   { id: 'solgae', n: '솔개', job: '돌팔매꾼', g: [2, 1.1, 2.2, 9.6], sk: ['h_rain', 'swift'], wp: 'sling', wn: '돌팔매', perk: '회피 확률 +8%', d: '가장 먼저 움직이는 날쌘 사냥꾼', look: { skin: '#d79c6f', hair: '#4e3a2a', cloth: '#c98a2c', fur: '#d8c8a8', trim: '#4f7f9a', iris: '#3f6f94', mark: '#33485e', mk: 1, hs: 'spiky', w: 1.02 } }
 ];
 
@@ -165,5 +165,7 @@ function calcDamage(a, d, pw, o = {}) {
   if (Math.random() < .03 + clamp((d.st.spd - a.st.spd) / 500, 0, .12) + (d.eva || 0)) return { v: 0, miss: true };
   return { v: Math.max(1, Math.round(A * A / (A + D * .9) * 1.45 * pw * e * rand(.9, 1.1) * (crit ? 1.6 : 1) * (d.cut || 1))), crit, e };
 }
+/** 약초꾼 편의 회복 기술이 더 낫는 배수 */
+const HERB = 1.25;
 const tameChance = (sp, lv, hpr, myLv, item, timing, perk) => clamp((.28 + Math.min(SP[sp].w, 10) * .035) * (1.25 - hpr) * ITEMS[item].tame * timing * perk * clamp(1 + (myLv - lv) * .04, .35, 1.3), .02, .96);
 const expFor = (lv, my) => Math.round((8 + lv * 6) * clamp(1 - (my - lv - 4) * .1, .15, 1));

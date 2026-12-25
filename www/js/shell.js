@@ -14,6 +14,7 @@ const Shell = {
     const up = q => !$(q).hidden;
     if (up('#ask')) return UI.acts.askN(); if (Guide.on) return Guide.ok(); if (up('#load') || Game.busy) return; if (up('#talk')) return UI.acts.talkOk(); if (UI.sheetOn) return UI.acts.sheetBack(); if (up('#story')) return UI.acts.skip();
     if (Battle.on) return UI.toast('전투가 끝난 뒤에 나갈 수 있습니다');
-    UI.ask('게임을 끝낼까요? 지금까지의 기록은 저장됩니다.', '끝내기', '계속하기', () => { Game.save(); const A = this.app(); if (A) A.exitApp(); });
-  }
+    UI.ask('게임을 끝낼까요? 지금까지의 기록은 저장됩니다.', '끝내기', '계속하기', () => this.quit());
+  },
+  quit() { Game.save(); const A = this.app(); if (A) A.exitApp(); }
 };
