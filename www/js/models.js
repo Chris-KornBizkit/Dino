@@ -193,6 +193,7 @@ function animate(m, dt, mv = 0, spd = 1) {
       if (b.aL) { b.aL.r[0] = br * .06 - .1 - s1 * .16 * w - A * .5; b.aR.r[0] = -br * .06 - .1 + s1 * .16 * w - A * .5; }
     }
     m.lk = lerp(m.lk || 0, w > .5 ? 0 : Math.sin(t * .45) * .32, Math.min(1, dt * 3)); b.head.r[0] = br * .025 - b.body.r[0] * .7 + c2 * .025 * w - A * .3; b.head.r[1] = m.lk - b.body.r[1] * 1.4; b.head.r[2] = -b.body.r[2] * .8; b.jaw.r[0] = .03 + Math.max(0, Math.sin(t * .37 + 1) - .95) * 6 + rn * w * .06 + A * .72 + (m.roar || 0) * .6; if (m.roar) b.head.r[0] -= m.roar * .35;
+    if (a && quad && m.sk && m.sp.horns) { /* 뿔 공격: 고개를 낮춰 뿔을 겨눈 다음 치켜올린다 */ const dn = smooth(0, .4, a) * (1 - smooth(.46, .68, a)), up = smooth(.46, .68, a) * (1 - smooth(.76, 1, a)); b.head.r[0] += A * .3 + dn * .58 - up * .5; b.jaw.r[0] -= A * .6; }
   }
   if (m.hit > 0) { m.hit = Math.max(0, m.hit - dt * 3.2); const k = m.hit; m.o.r = k * 1.2; m.o.g = k * .9; m.o.b = k * .8; b.root.p[2] = -k * .3; b.root.r[0] = -k * .22; } else if (m.o.r) { m.o.r = m.o.g = m.o.b = 0; b.root.p[2] = 0; b.root.r[0] = 0; }
   b.root.r[2] = dead * 1.45; b.root.p[1] = dead * .2; if (dead && m.kind === 'flyer') b.body.p[1] *= 1 - dead;

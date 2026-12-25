@@ -11,7 +11,7 @@ import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'skin'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -41,6 +41,18 @@ const T = {
     ok(await g.p.evaluate(() => HQ.on) && await key() === '1', '다시 열면 켜져 있음'); ok(await g.p.evaluate(() => Game.saved.lv) === 10, '다시 열어도 기록 유지');
     await g.p.evaluate(() => { HQ.PXL = 1e6; HQ.slower(); HQ.slower(); }); ok(await g.p.evaluate(() => !HQ.on) && await key() === '0', '느리면 해상도를 낮춘 뒤 끔');
     await g.p.evaluate(() => localStorage.setItem('moonfeather.hq', 'try')); await again(); ok(await g.p.evaluate(() => !HQ.on && HQ.fell) && await key() === '0', '켜다가 죽었으면 다음에는 끄고 시작'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
+  },
+  async skin() {
+    const g = await open(), { p } = g; ok(await p.waitForFunction(() => Skin.ready, null, { timeout: 60000 }).then(() => true, () => false), '새 몸 준비 끝남');
+    const r = await p.evaluate(async () => {
+      const T = Skin.tpl.get(8), S = {}, keep = Skin.mesh; Skin.mesh = function* (q, b) { if (!S.hi) S.hi = q; else S.lo = q; return yield* keep(q, b); }; Skin.due = Infinity; const it = Skin.build(8); while (!it.next().done); Skin.mesh = keep;
+      const shut = q => { const E = new Map(); for (const f of q.Q) for (let i = 0; i < 4; i++) { const a = f[i], b = f[(i + 1) % 4]; if (a !== b) { const k = a < b ? a + '_' + b : b + '_' + a; E.set(k, (E.get(k) || 0) + (a < b ? 1 : -1)); } } return [...E.values()].every(v => v === 0); };
+      const good = q => q.P.every((v, i) => v.every(Number.isFinite) && q.N[i].every(Number.isFinite) && q.C[i].every(Number.isFinite));
+      const m = newDino(8), old = newDino(0); let slip = 0; for (let i = 0; i < 240; i++) { m.vd = 1.6 / 60; m.atk = i > 180 ? (i - 180) / 60 : 0; animate(m, 1 / 60); R.n = 0; drawModel(m, 0, 0, 0, 0, 1); if (!R.items[0].pal.every(Number.isFinite)) slip++; } const one = R.n; R.n = 0; drawModel(old, 0, 0, 0, 0, 1);
+      return { has: !!T, only: [...Skin.tpl.keys()].join(), shut: shut(S.hi.S) && shut(S.lo.S), good: good(S.hi.S) && good(S.lo.S), slip, one, many: R.n, hi: T.hi.x / 3, lo: T.lo.x / 3, seat: m.seat, bones: T.bones.length };
+    });
+    ok(r.has && r.only === '8', '트리케라토스만 새 몸', r.only); ok(r.shut, '껍질에 구멍 없음'); ok(r.good, '좌표·색에 잘못된 값 없음'); ok(r.slip === 0, '걷기·공격 중 뼈 값 정상'); ok(r.one === 1 && r.many > 1, '새 몸은 한 번에 그림', `${r.one}/${r.many}`); ok(r.hi < 45000 && r.lo < 17000, '삼각형 수 한도', `${r.hi | 0}/${r.lo | 0}`); ok(r.seat > 1.2 && r.seat < 1.9, '타는 자리 높이', r.seat); ok(r.bones <= 16, '뼈 수 한도', r.bones); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
+    const f = await open(null, () => { const s = WebGL2RenderingContext.prototype.shaderSource; WebGL2RenderingContext.prototype.shaderSource = function (h, t) { s.call(this, h, t.includes('mat4 J[') ? '새 몸을 못 쓰는 기기' : t); }; }); ok(await f.p.evaluate(() => { const m = newDino(8); animate(m, .01); R.n = 0; drawModel(m, 0, 0, 0, 0, 1); return !Skin.on && R.n > 1; }), '기기가 지원하지 않으면 옛 몸으로 그림'); await f.close();
   },
   async ui() {
     const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save)), { p, step, until } = g; await p.click('#cont'); await step(10); await p.waitForFunction(() => !Game.busy && Game.st === 'play');

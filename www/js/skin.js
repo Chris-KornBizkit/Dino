@@ -1,8 +1,10 @@
 'use strict';
-/* 이음새 없는 공룡 시험판. 새 화면(?hq=1)에서만 쓰며, &body=0 을 붙이면 옛 몸으로 비교할 수 있다.
+/* 이음새 없는 공룡. 만들어 둔 종(Skin.make)만 새 몸으로 그리고, 준비가 끝나기 전에는 옛 몸을 쓴다. 주소에 &body=0 을 붙이면 옛 몸으로 비교할 수 있다.
    몸 전체를 '표면까지의 거리' 식 하나로 정의해 한 장의 껍질로 뽑고, 각 점이 여러 뼈를 나누어 따라가게 한다(스키닝).
-   뼈 이름·길이·동작은 models.js 의 것을 그대로 쓰므로 animate() 는 바뀌지 않는다. */
-const Skin = { on: HQ.on && !/[?&]body=0/.test(location.search), make: {}, tpl: new Map(), MAXB: 16, ms: 0 };
+   뼈 이름·길이·동작은 models.js 의 것을 그대로 쓰므로 animate() 는 바뀌지 않는다.
+   껍질 뽑기는 오래 걸리므로 function* 로 만들어 화면이 멈추지 않게 조금씩 나누어 돌린다.
+   fine: 껍질의 거칠기. 1 이면 가장 촘촘하다 */
+const Skin = { on: !/[?&]body=0/.test(location.search), fine: HQ.on ? 1 : 1.8, make: {}, tpl: new Map(), MAXB: 16, ms: 0, due: Infinity, run: 0, ready: false, slice: 0 };
 
 /* ---- 거리 함수로 만드는 몸 ---- */
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
@@ -29,7 +31,7 @@ class Flesh {
     for (const s of this.sub) { const q = Math.hypot(x - s.p[0], y - s.p[1], z - s.p[2]) - s.r; if (q < .05) d = -smin(-d, q, s.k); } return d;
   }
   /** 표면 뽑기: 표면 근처 칸만 계산하고, 칸마다 점 하나를 두어 이웃과 잇는다 */
-  surface(ax, ay, az) {
+  *surface(ax, ay, az) {
     const nx = ax.length, ny = ay.length, nz = az.length, F = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k), act = [], N = 4;
     const visit = (i, j, k, M, from) => {
       const i1 = Math.min(nx - 1, i + M), j1 = Math.min(ny - 1, j + M), k1 = Math.min(nz - 1, k + M), c = [(ax[i] + ax[i1]) / 2, (ay[j] + ay[j1]) / 2, (az[k] + az[k1]) / 2], r = Math.hypot(ax[i1] - ax[i], ay[j1] - ay[j], az[k1] - az[k]) / 2, L = this.near(c, r + .1, from); if (!L.length) return; const ie = Math.min(nx, i + M), je = Math.min(ny, j + M), ke = Math.min(nz, k + M);
@@ -37,29 +39,29 @@ class Flesh {
       if (M > N) { const h = M / 2; for (let z = k; z < ke; z += h) for (let y = j; y < je; y += h) for (let x = i; x < ie; x += h) visit(x, y, z, h, L); return; }
       for (let z = k; z < ke; z++) for (let y = j; y < je; y++) for (let x = i; x < ie; x++) F[id(x, y, z)] = this.dist(L, ax[x], ay[y], az[z]); act.push([i, j, k, L]);
     };
-    for (let k = 0; k < nz; k += 16) for (let j = 0; j < ny; j += 16) for (let i = 0; i < nx; i += 16) visit(i, j, k, 16, this.g);
+    const late = () => performance.now() > Skin.due; for (let k = 0; k < nz; k += 16) for (let j = 0; j < ny; j += 16) { for (let i = 0; i < nx; i += 16) visit(i, j, k, 16, this.g); if (late()) yield; }
     const cell = new Int32Array(nx * ny * nz).fill(-1), P = [], Q = [], own = [], E = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]], v = new Float32Array(8);
-    for (const [i0, j0, k0, L] of act) for (let k = k0; k < Math.min(nz - 1, k0 + N); k++) for (let j = j0; j < Math.min(ny - 1, j0 + N); j++) for (let i = i0; i < Math.min(nx - 1, i0 + N); i++) {
+    for (const [i0, j0, k0, L] of act) { if (late()) yield; for (let k = k0; k < Math.min(nz - 1, k0 + N); k++) for (let j = j0; j < Math.min(ny - 1, j0 + N); j++) for (let i = i0; i < Math.min(nx - 1, i0 + N); i++) {
       let m = 0; for (let q = 0; q < 8; q++) if ((v[q] = F[id(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]) < 0) m++; if (!m || m === 8) continue; let x = 0, y = 0, z = 0, n = 0;
       for (const [a, b] of E) if (v[a] < 0 !== v[b] < 0) { const t = v[a] / (v[a] - v[b]); x += lerp(a & 1, b & 1, t); y += lerp(a >> 1 & 1, b >> 1 & 1, t); z += lerp(a >> 2, b >> 2, t); n++; }
       cell[id(i, j, k)] = P.length; P.push([lerp(ax[i], ax[i + 1], x / n), lerp(ay[j], ay[j + 1], y / n), lerp(az[k], az[k + 1], z / n)]); own.push(L);
-    }
-    for (const [i0, j0, k0] of act) for (let k = Math.max(1, k0); k < Math.min(nz - 1, k0 + N); k++) for (let j = Math.max(1, j0); j < Math.min(ny - 1, j0 + N); j++) for (let i = Math.max(1, i0); i < Math.min(nx - 1, i0 + N); i++) {
+    } }
+    for (const [i0, j0, k0] of act) { if (late()) yield; for (let k = Math.max(1, k0); k < Math.min(nz - 1, k0 + N); k++) for (let j = Math.max(1, j0); j < Math.min(ny - 1, j0 + N); j++) for (let i = Math.max(1, i0); i < Math.min(nx - 1, i0 + N); i++) {
       const s = F[id(i, j, k)] < 0; const put = (a, b, c, d) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; s ? Q.push([a, b, c, d]) : Q.push([a, d, c, b]); };
       if (F[id(i + 1, j, k)] < 0 !== s) put(cell[id(i, j, k)], cell[id(i, j - 1, k)], cell[id(i, j - 1, k - 1)], cell[id(i, j, k - 1)]);
       if (F[id(i, j + 1, k)] < 0 !== s) put(cell[id(i, j, k)], cell[id(i, j, k - 1)], cell[id(i - 1, j, k - 1)], cell[id(i - 1, j, k)]);
       if (F[id(i, j, k + 1)] < 0 !== s) put(cell[id(i, j, k)], cell[id(i - 1, j, k)], cell[id(i - 1, j - 1, k)], cell[id(i, j - 1, k)]);
-    }
+    } }
     /* 점을 실제 표면 위로 옮기고 매끈한 법선을 구한다 */
     const e = .004, K = [[1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]], gr = (L, p) => { let x = 0, y = 0, z = 0, s = 0; for (const q of K) { const d = this.dist(L, p[0] + q[0] * e, p[1] + q[1] * e, p[2] + q[2] * e); x += q[0] * d; y += q[1] * d; z += q[2] * d; s += d; } return [x / (4 * e), y / (4 * e), z / (4 * e), s / 4]; };
-    const Nn = P.map((p, i) => { const L = own[i]; for (let q = 0; q < 2; q++) { const g = gr(L, p), l = g[0] * g[0] + g[1] * g[1] + g[2] * g[2] + 1e-6, t = clamp(g[3] / l, -.012, .012); p[0] -= g[0] * t; p[1] -= g[1] * t; p[2] -= g[2] * t; } const g = gr(L, p); return vnorm([g[0], g[1], g[2]]); });
+    const Nn = [], fit = (p, i) => { const L = own[i]; for (let q = 0; q < 2; q++) { const g = gr(L, p), l = g[0] * g[0] + g[1] * g[1] + g[2] * g[2] + 1e-6, t = clamp(g[3] / l, -.012, .012); p[0] -= g[0] * t; p[1] -= g[1] * t; p[2] -= g[2] * t; } const g = gr(L, p); return vnorm([g[0], g[1], g[2]]); }; for (let i = 0; i < P.length; i++) { Nn.push(fit(P[i], i)); if (!(i & 63) && late()) yield; }
     /* 뼈 비율: 가까운 조각들의 비율을 섞은 뒤 이웃끼리 몇 번 고르게 한다 */
-    const MB = Skin.MAXB, info = []; let W = P.map((p, i) => {
+    const MB = Skin.MAXB, info = [], bind = (p, i) => {
       const o = new Float32Array(MB), D = []; let m = 1e9, best; for (const g of own[i]) for (const s of g.segs) { const d = Flesh.seg(s, p[0], p[1], p[2]); D.push([d, s, Flesh.t]); if (d < m) { m = d; best = D[D.length - 1]; } } let S = 0;
       for (const [d, s, t] of D) { const w = Math.exp(-(d - m) / .02); if (w < .01) continue; S += w; for (let b = 0; b < MB; b++) o[b] += w * lerp(s.w0[b], s.w1[b], t); } for (let b = 0; b < MB; b++) o[b] /= S; const s = best[1], t = best[2]; info.push({ name: s.name, t: lerp(s.t0, s.t1, t), cy: lerp(s.a[1], s.b[1], t), ry: lerp(s.a[4], s.b[4], t) }); return o;
-    });
+    }; let W = []; for (let i = 0; i < P.length; i++) { W.push(bind(P[i], i)); if (!(i & 63) && late()) yield; }
     const n = P.length; let A = new Float32Array(n * MB), T = new Float32Array(n * MB); const deg = new Uint8Array(n).fill(1); W.forEach((w, i) => A.set(w, i * MB)); for (const q of Q) for (const a of q) deg[a]++;
-    for (let r = 0; r < 5; r++) { T.set(A); for (const q of Q) for (let i = 0; i < 4; i++) { const a = q[i] * MB, b = q[(i + 1) & 3] * MB; for (let x = 0; x < 13; x++) T[a + x] += A[b + x]; } for (let i = 0; i < n; i++) for (let x = 0; x < 13; x++) T[i * MB + x] /= deg[i]; [A, T] = [T, A]; } W = P.map((_, i) => A.subarray(i * MB, i * MB + MB));
+    for (let r = 0; r < 5; r++) { if (late()) yield; T.set(A); for (const q of Q) for (let i = 0; i < 4; i++) { const a = q[i] * MB, b = q[(i + 1) & 3] * MB; for (let x = 0; x < MB; x++) T[a + x] += A[b + x]; } for (let i = 0; i < n; i++) for (let x = 0; x < MB; x++) T[i * MB + x] /= deg[i]; [A, T] = [T, A]; } W = P.map((_, i) => A.subarray(i * MB, i * MB + MB));
     return { P, N: Nn, W, Q, info };
   }
 }
@@ -76,7 +78,7 @@ function plume(g, p, dir, nrm, len, wid, col, droop = .12) {
 }
 
 /** 벨로카랍토르 */
-Skin.make[5] = function (B, L, bones, sp) {
+Skin.make[5] = function* (B, L, bones, sp) {
   const pal = sp.c.map((h, i) => { const c = C(h), l = c[0] * .3 + c[1] * .59 + c[2] * .11, k = i === 2 ? .95 : .82; return c.map(v => (l + (v - l) * k) * (i === 1 ? .72 : i ? .85 : .7)); }), [c1, c2, c3] = pal, dk = c1.map(v => v * .3), horny = C('#37302a'), leg = mix('#6b6552', c1, .35);
   const at = (b, p) => { const m = B[b]; return [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14], ...p.slice(3)]; }, F = new Flesh(bones), lq = Geo.q < 1;
   /* 몸통·꼬리·목 */
@@ -105,7 +107,7 @@ Skin.make[5] = function (B, L, bones, sp) {
     F.chain('head', [[s * .062, .158, .04, .03, .02], [s * .104, .16, .14, .03, .02], [s * .09, .138, .245, .02, .015], [s * .055, .115, .34, .012, .01]].map(p => at('head', p)), [H, H, H, H], .03); F.blob('head', at('head', [s * .078, .0, -.005]).slice(0, 3), [.045, .07, .075], H, .05);
     F.carve(at('head', [s * .128, .108, .172]).slice(0, 3), .045, .014); F.carve(at('head', [s * .04, .034, .635]).slice(0, 3), .011, .008);
   }
-  const m = lq ? 2.1 : 1, S = F.surface(ticks(-.46, .46, () => .0135 * m), ticks(-.03, 2.17, y => (y < .16 || y > 1.7 ? .0105 : .018) * m), ticks(-2.42, 1.55, z => (z > .82 ? .0105 : z > -.27 && z < .1 ? .014 : z < -1.2 ? .026 : .018) * m));
+  const m = lq ? 2.1 : Skin.fine, S = yield* F.surface(ticks(-.46, .46, () => .0135 * m), ticks(-.03, 2.17, y => (y < .16 || y > 1.7 ? .0105 : .018) * m), ticks(-2.42, 1.55, z => (z > .82 ? .0105 : z > -.27 && z < .1 ? .014 : z < -1.2 ? .026 : .018) * m));
   /* 색: 등은 짙고 배는 밝으며, 주황 줄무늬는 테두리가 어둡고 굵기가 고르지 않다 */
   const col = (p, n, q) => {
     const nz = fbm(p[2] * 6 + 30, p[1] * 6 + Math.abs(p[0]) * 5), a = (p[1] - q.cy) / q.ry; let c;
@@ -146,28 +148,36 @@ Skin.make[5] = function (B, L, bones, sp) {
 };
 
 /** 뼈의 기준 자세를 정하고 껍질을 만든다. 서 있는 자세를 기준으로 삼아 평소 모습이 가장 덜 일그러진다 */
-Skin.build = function (id) {
-  const t0 = performance.now(), T = dinoTemplate(id), B = {}, bones = { body: 0 }, go = (n, pm) => { const r = [0, 0, 0], s = n.name === 'head' ? T.hs : 1; if (n.name === 'jaw') r[0] = .5; if (n.name === 'aL' || n.name === 'aR') r[0] = -.1; const l = T.legs.find(q => q.n === n.name.slice(0, 2)); if (l && Skin.pose[n.name]) r[0] = Skin.pose[n.name]; const w = M4.mul(M4.id(), pm, M4.compose(M4.id(), ...n.p, ...r, s, s, s)); B[n.name] = w; if (n.name !== 'root' && !(n.name in bones)) bones[n.name] = Object.keys(bones).length; for (const k of n.kids) go(k, w); if (l && n.name === l.n + 'f') { const p = [0, -l.c * Math.cos(l.rest), l.c * Math.sin(l.rest)]; B[l.n + 't'] = M4.mul(M4.id(), w, M4.compose(M4.id(), ...p, 0, 0, 0, 1, 1, 1)); bones[l.n + 't'] = Object.keys(bones).length; } };
+Skin.build = function* (id) {
+  const T = dinoTemplate(id), quad = SP[id].b === 'quad', B = {}, bones = { body: 0 }, go = (n, pm) => { const r = [0, 0, 0], s = n.name === 'head' ? T.hs : 1; if (n.name === 'jaw') r[0] = .5; if (n.name === 'aL' || n.name === 'aR') r[0] = -.1; const l = T.legs.find(q => q.n === n.name.slice(0, 2)); if (l && Skin.pose[n.name]) r[0] = Skin.pose[n.name]; const w = M4.mul(M4.id(), pm, M4.compose(M4.id(), ...n.p, ...r, s, s, s)); B[n.name] = w; if (n.name !== 'root' && !(n.name in bones)) bones[n.name] = Object.keys(bones).length; for (const k of n.kids) go(k, w); if (l && n.name === l.n + 'f' && !quad) { const p = [0, -l.c * Math.cos(l.rest), l.c * Math.sin(l.rest)]; B[l.n + 't'] = M4.mul(M4.id(), w, M4.compose(M4.id(), ...p, 0, 0, 0, 1, 1, 1)); bones[l.n + 't'] = Object.keys(bones).length; } };
   Skin.pose = {}; for (const l of T.legs) { const o = [0, 1, 2].map(() => ({ r: [0, 0, 0] })); solveLeg(...o, l.y, 0, 0, l.a, l.b, l.c, l.rest, l.s, l.rest); Skin.pose[l.n] = o[0].r[0]; Skin.pose[l.n + 'k'] = o[1].r[0]; Skin.pose[l.n + 'f'] = o[2].r[0]; }
-  go(T, M4.id()); const inv = Object.entries(bones).map(([n]) => Skin.inv(B[n])), Bj = M4.mul(M4.id(), B.jaw, M4.compose(M4.id(), 0, 0, 0, -.055, 0, 0, 1, 1, 1)), mk = () => Skin.mesh(Skin.make[id](B, T.legs, bones, SP[id]), bones), tm = (B.jaw = Bj, 0), hi = mk(), q = Geo.q; Geo.q = .5; let lo; try { lo = mk(); } finally { Geo.q = q; }
-  hi.lo = lo; /* 그림자는 가벼운 껍질로 그린다 */ const r = { hi, lo, bones: Object.keys(bones), inv }; Skin.tpl.set(id, r); Skin.ms = Math.round(performance.now() - t0); return r;
+  go(T, M4.id()); const inv = Object.entries(bones).map(([n]) => Skin.inv(B[n])), Bj = M4.mul(M4.id(), B.jaw, M4.compose(M4.id(), 0, 0, 0, -.055, 0, 0, 1, 1, 1)), mk = function* (q) { const g = Skin.make[id](B, T.legs, bones, SP[id]); for (;;) { const o = Geo.q; let r; Geo.q = q; try { r = g.next(); } finally { Geo.q = o; } if (r.done) { const M = yield* Skin.mesh(r.value, bones); return M; }; yield; } }; B.jaw = Bj;
+  const hi = yield* mk(1); yield; const lo = yield* mk(.5); hi.lo = lo; /* 그림자는 가벼운 껍질로 그린다 */ return { hi, lo, bones: Object.keys(bones), inv, toe: !quad };
+};
+/** 새 몸을 쓰는 종인가. 벨로키랍토르(5)는 아직 고화질 전투에서만 쓴다 */
+Skin.has = id => !!Skin.make[id] && (id !== 5 || HQ.on);
+/** 모든 종을 차례로 만든다. 한 번에 몇 밀리초씩만 일하고 화면에 자리를 내준다 */
+Skin.prepare = function () {
+  const run = ++Skin.run, ids = Object.keys(Skin.make).map(Number).filter(Skin.has); Skin.tpl.clear(); Skin.ready = false; Skin.ms = 0; let id, g;
+  const go = () => { if (run !== Skin.run || !Skin.on) return; const t = performance.now(); Skin.due = t + 7; try { if (!g) { if (!ids.length) { Skin.ready = true; return; } g = Skin.build(id = ids.shift()); } const r = g.next(); if (r.done) { Skin.tpl.set(id, r.value); thumbs.delete(id); g = null; } } catch (e) { console.warn('새 몸을 만들지 못함', id, e); g = null; } const d = performance.now() - t; Skin.ms += d; Skin.slice = Math.max(Skin.slice, d); setTimeout(go, 4); }; setTimeout(go, 60);
 };
 /** 회전·이동·고른 배율만 있는 행렬의 역행렬 */
 Skin.inv = m => { const s = 1 / (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), o = M4.id(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 4 + j] = m[j * 4 + i] * s; for (let j = 0; j < 3; j++) o[12 + j] = -(o[j] * m[12] + o[4 + j] * m[13] + o[8 + j] * m[14]); return o; };
-Skin.mesh = function ({ S, X, seat }, bones) {
+Skin.mesh = function* ({ S, X, seat }, bones) {
   const gl = R.gl, nS = S.P.length; let n = nS; for (const b in X) n += X[b].d.length / 10; const D = new Float32Array(n * 10), A = new Uint8Array(n * 8), I = new Uint32Array(S.Q.length * 6 + n - nS); let o = 0, i = 0;
-  for (let v = 0; v < nS; v++) { D.set(S.P[v], v * 10); D.set(S.N[v], v * 10 + 3); D.set(S.C[v], v * 10 + 6); const w = S.W[v], t = [...w.keys()].filter(b => b && w[b] > .004).sort((a, b) => w[b] - w[a]).slice(0, 3), z = [w[0], ...t.map(b => w[b])], s = z.reduce((a, b) => a + b, 0) || 1; let left = 255; for (let q = 1; q < 4; q++) { A[v * 8 + q] = t[q - 1] || 0; const e = Math.round((z[q] || 0) / s * 255); A[v * 8 + 4 + q] = e; left -= e; } if (left < 0) { A[v * 8 + 5] += left; left = 0; } A[v * 8 + 4] = left; }
+  for (let v = 0; v < nS; v++) { if (!(v & 255) && performance.now() > Skin.due) yield; D.set(S.P[v], v * 10); D.set(S.N[v], v * 10 + 3); D.set(S.C[v], v * 10 + 6); const w = S.W[v], t = [...w.keys()].filter(b => b && w[b] > .004).sort((a, b) => w[b] - w[a]).slice(0, 3), z = [w[0], ...t.map(b => w[b])], s = z.reduce((a, b) => a + b, 0) || 1; let left = 255; for (let q = 1; q < 4; q++) { A[v * 8 + q] = t[q - 1] || 0; const e = Math.round((z[q] || 0) / s * 255); A[v * 8 + 4 + q] = e; left -= e; } if (left < 0) { A[v * 8 + 5] += left; left = 0; } A[v * 8 + 4] = left; }
   for (const [a, b, c, d] of S.Q) { I.set([a, b, c, a, c, d], i); i += 6; } o = nS;
   for (const b in X) { const d = X[b].d, c = d.length / 10; D.set(d, o * 10); for (let v = 0; v < c; v++) { const q = (o + v) * 8; if (b === 'body') A[q + 4] = 255; else { A[q + 1] = bones[b]; A[q + 5] = 255; } I[i++] = o + v; } o += c; }
-  const m = R.mesh(D); gl.bindVertexArray(m.a); const b = gl.createBuffer(), e = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, A, gl.STATIC_DRAW); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 8, 0); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 8, 4); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null); m.x = I.length; m.seat = seat; return m;
+  yield; const m = R.mesh(D); gl.bindVertexArray(m.a); const b = gl.createBuffer(), e = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, A, gl.STATIC_DRAW); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 8, 0); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 8, 4); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null); m.x = I.length; m.seat = seat; return m;
 };
 
-if (HQ.on) {
+if (Skin.on) {
   /* 셰이더: 뼈 행렬을 섞는 부분만 끼워 넣는다 */
   const prog = R.prog, cut = (s, a, b) => { if (!s.includes(a)) throw new Error('셰이더에서 끼울 자리를 찾지 못함: ' + a); return s.replace(a, b); };
   R.prog = function (v, f) {
+    const v0 = v, f0 = f; if (!Skin.on) return prog.call(this, v, f);
     if (v === VS || v === DVS) { v = cut(v, 'uniform highp mat4 M;', `layout(location=3)in vec4 bi;layout(location=4)in vec4 bw;uniform highp mat4 J[${Skin.MAXB}];uniform highp int SN;uniform highp mat4 M;`); v = cut(v, 'float k=max(0.,-q.z-.35);', 'float k=max(0.,-q.z-.35);highp mat4 Z=M;if(SN>0){k*=bw.x;Z=J[int(bi.x)]*bw.x+J[int(bi.y)]*bw.y+J[int(bi.z)]*bw.z+J[int(bi.w)]*bw.w;}'); v = cut(v, 'vec4 W=M*vec4(q,1.);', 'vec4 W=Z*vec4(q,1.);'); v = cut(v, 'nn=mat3(M)*n;', 'nn=mat3(Z)*n;'); }
-    if (f === FS || f === HQ_FS) { f = cut(f, 'uniform vec4 F;', 'uniform vec4 F;uniform highp int SN;'); if (f.includes('tri(lp*2.5,n,5.,.8)')) f = cut(f, 'tri(lp*2.5,n,5.,.8)', 'tri(lp*(SN>0?3.9:2.5),n,5.,SN>0?.6:.8)'); f = cut(f, 'N=normalize(mat3(M)*n);', 'N=SN>0?normalize(normalize(nn)+mat3(M)*(n-ll)):normalize(mat3(M)*n);'); } return prog.call(this, v, f);
+    if (f === FS || f === HQ_FS) { f = cut(f, 'uniform vec4 F;', 'uniform vec4 F;uniform highp int SN;'); if (f.includes('tri(lp*2.5,n,5.,.8)')) f = cut(f, 'tri(lp*2.5,n,5.,.8)', 'tri(lp*(SN>0?3.9:2.5),n,5.,SN>0?.6:.8)'); if (f.includes('float k=l==5?1.15:')) f = cut(f, 'float k=l==5?1.15:', 'float k=l==5?(SN>0?1.75:1.15):'); f = cut(f, 'N=normalize(mat3(M)*n);', 'N=SN>0?normalize(normalize(nn)+mat3(M)*(n-ll)):normalize(mat3(M)*n);'); } try { return prog.call(this, v, f); } catch (e) { /* 이 기기에서 안 되면 옛 몸으로 */ if (!Skin.on || v === v0) throw e; Skin.on = false; console.warn(e); return prog.call(this, v0, f0); }
   };
   R.list = function (u, depth) {
     const gl = this.gl; let lk = -1, sn = -1;
@@ -176,16 +186,18 @@ if (HQ.on) {
       if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
     }
   };
-  /* 껍질을 만드는 데 0.7초쯤 걸리므로 처음 불러올 때 미리 만든다 */ const setup = R.setup; R.setup = function () { setup.call(this); Skin.tpl.clear(); for (const id in Skin.make) Skin.build(+id); };
-  const born = newDino, draw = drawModel;
-  newDino = function (id) {
-    const m = born(id); if (!Skin.make[id]) return m; const T = Skin.tpl.get(id) || Skin.build(id), toe = l => { const n = { mesh: null, lo: null, p: [0, -l.c * Math.cos(l.rest), l.c * Math.sin(l.rest)], r: [0, 0, 0], s: [1, 1, 1], m: M4.id(), w: M4.id(), kids: [] }; m.by[l.n + 'f'].kids.push(n); m.by[l.n + 't'] = n; }; m.legs.forEach(toe);
-    m.sk = { T, pal: new Float32Array(16 * Skin.MAXB), n: T.bones.map(b => m.by[b])}; const seat = m.seat; Object.defineProperty(m, 'seat', { get: () => HQ.on && Skin.on ? T.hi.seat : seat }); m.sk.v = T.bones.map((_, i) => m.sk.pal.subarray(i * 16, i * 16 + 16)); return m;
+  const setup = R.setup; R.setup = function () { setup.call(this); Skin.prepare(); };
+  /** 준비된 껍질을 모델에 입힌다 */
+  const wear = (m, T) => {
+    if (T.toe && !m.by[m.legs[0].n + 't']) for (const l of m.legs) { const n = { mesh: null, lo: null, p: [0, -l.c * Math.cos(l.rest), l.c * Math.sin(l.rest)], r: [0, 0, 0], s: [1, 1, 1], m: M4.id(), w: M4.id(), kids: [] }; m.by[l.n + 'f'].kids.push(n); m.by[l.n + 't'] = n; }
+    const pal = new Float32Array(16 * Skin.MAXB); m.sk = { T, pal, n: T.bones.map(b => m.by[b]), v: T.bones.map((_, i) => pal.subarray(i * 16, i * 16 + 16)) }; m.seat = T.hi.seat;
   };
+  const born = newDino, draw = drawModel; newDino = function (id) { const m = born(id); if (Skin.has(id)) { m.skid = id; const T = Skin.tpl.get(id); if (T) wear(m, T); } return m; };
   drawModel = function (m, x, y, z, ry, s, shadow = true, lo = false) {
-    const k = m.sk; if (!k || !HQ.on || !Skin.on) return draw(m, x, y, z, ry, s, shadow, lo);
-    /* 발목이 젖혀져도 발가락은 땅에 붙어 있게 한다 */ for (const l of m.legs) { const b = m.by; b[l.n + 't'].r[0] = -(b[l.n].r[0] + b[l.n + 'k'].r[0] + b[l.n + 'f'].r[0] + b.body.r[0]) * .8; }
-    const n0 = R.n; draw(m, x, y, z, ry, s, shadow, lo); R.n = n0; for (let i = 0; i < k.n.length; i++) M4.mul(k.v[i], k.n[i].w, k.T.inv[i]); R.draw(lo ? k.T.lo : k.T.hi, m.by.body.w, m.o, 4, shadow); const it = R.items[R.n - 1]; it.bend = true; it.pal = k.pal;
+    if (m.skid === undefined || !Skin.on) return draw(m, x, y, z, ry, s, shadow, lo); const T = Skin.tpl.get(m.skid); if (!T) return draw(m, x, y, z, ry, s, shadow, lo); if (!m.sk || m.sk.T !== T) wear(m, T); const k = m.sk;
+    /* 보통 화면의 전투에서 멀리 선 공룡과 낮은 화질은 가벼운 껍질로 */ if (!HQ.on && !lo) { const e = Battle.cam.eye; lo = !R.post || World.battle && Math.hypot(x - e[0], z - e[2]) > 7.5; }
+    /* 발목이 젖혀져도 발가락은 땅에 붙어 있게 한다 */ if (T.toe) for (const l of m.legs) { const b = m.by; b[l.n + 't'].r[0] = -(b[l.n].r[0] + b[l.n + 'k'].r[0] + b[l.n + 'f'].r[0] + b.body.r[0]) * .8; }
+    const n0 = R.n; draw(m, x, y, z, ry, s, shadow, lo); R.n = n0; for (let i = 0; i < k.n.length; i++) M4.mul(k.v[i], k.n[i].w, T.inv[i]); R.draw(lo ? T.lo : T.hi, m.by.body.w, m.o, 4, shadow); const it = R.items[R.n - 1]; it.bend = true; it.pal = k.pal;
   };
   addEventListener('keydown', e => { if (e.key.toLowerCase() === 'b' && HQ.on && !/INPUT|TEXTAREA/.test(e.target.tagName)) { Skin.on = !Skin.on; UI.toast(Skin.on ? '새 몸' : '옛 몸'); } });
 }

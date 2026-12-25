@@ -44,7 +44,8 @@ APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk
 | `www/js/ui.js` | 메뉴, 상점, 전투 명령 화면 |
 | `www/js/main.js` | 진행, 이동, 저장 |
 | `www/js/engine.js` | WebGL2 렌더러, 그림자, 파티클 |
-| `www/js/hq.js`, `www/js/skin.js` | 고화질 전투와 이음새 없는 공룡 (설정에서 켬, 시험 중) |
+| `www/js/hq.js` | 고화질 전투 (설정에서 켬, 시험 중) |
+| `www/js/skin.js`, `www/js/trike.js` | 이음새 없는 공룡 몸을 만드는 도구, 트리케라토스 몸 |
 | `www/js/shell.js` | 휴대폰 앱의 뒤로 가기, 버전 표시 |
 | `www/js/audio.js` | 음악·효과음 재생 |
 | `www/js/textures.js` | 질감 그림 (자동 생성) |
