@@ -29,7 +29,7 @@ const SKILLS = {
   h_rain: { n: '돌팔매 소나기', cost: 3, pw: .95, t: 'all', d: '적 전체 공격' }
 };
 
-/* 공룡 30종. g = [공격, 방어, 순발, 체력] 레벨당 성장률 (공·방·순 합 4.5~5.3, 체력 9.5~12) */
+/* 공룡 31종. 새 공룡은 맨 뒤에만 더한다. g = [공격, 방어, 순발, 체력] 레벨당 성장률 (공·방·순 합 4.5~5.3, 체력 9.5~12) */
 const SP = [
   { n: '프로토케라', z: 'field', e: 'leaf', g: [1.6, 1.7, 1.2, 10.4], sk: ['ram', 'sprout'], w: 10, b: 'quad', c: ['#7fae4c', '#e9e2b0', '#3e6d35'], pat: 'spot', s: .8, head: 'beak', frill: .55, d: '완두콩 냄새가 나는 온순한 초식 공룡. 겁이 나면 몸을 둥글게 만다.' },
   { n: '콤프소니쿠스', z: 'field', e: 'leaf', g: [1.5, .9, 2.1, 9.5], sk: ['swift', 'gust'], w: 10, b: 'biped', c: ['#e0b13c', '#fbf0c9', '#7a4a1e'], pat: 'stripe', s: .66, head: 'maw', hl: .75, neck: 1.15, leg: 1.1, d: '누구든 뒤를 졸졸 따라다닌다. 발이 빨라 먼저 도착해 기다리기도 한다.' },
@@ -60,7 +60,8 @@ const SP = [
   { n: '에우오플론', z: 'snow', e: 'ice', g: [1.9, 2.8, .5, 12], sk: ['shell', 'quake'], w: 4, b: 'quad', c: ['#6b8fae', '#e3eef4', '#c9f0fa'], pat: 'none', s: 1.1, head: 'beak', armor: 1, low: 1, club: 1, d: '얼음 갑옷 안쪽은 의외로 따뜻해 작은 동물이 숨어 산다.' },
   { n: '마멘키사르', z: 'snow', e: 'ice', g: [1.7, 2.1, 1.3, 12], sk: ['frost', 'sprout'], w: 3.5, b: 'quad', c: ['#54609c', '#dfe0f5', '#f5e39a'], pat: 'spot', s: 1.22, head: 'round', neckUp: 1.8, glow: 1, d: '긴 목에 달빛 무늬가 새겨져 밤길을 밝힌다.' },
   { n: '유티라노스', z: 'snow', e: 'ice', g: [2.6, 1.3, 1.4, 11], sk: ['bite', 'frost'], w: 3, b: 'biped', c: ['#cfdbe4', '#ffffff', '#46587a'], pat: 'stripe', s: 1.2, head: 'maw', hl: 1.3, bulk: 1.2, big: 1, brow: 1, wool: 1, d: '눈보라를 등에 업고 사냥한다. 발자국이 눈에 곧 덮인다.' },
-  { n: '아크로칸토스', z: 'snow', e: 'ice', g: [2.5, 1.6, 1.2, 12], sk: ['frost', 'roar', 'crush'], w: 1, b: 'biped', c: ['#2f3f78', '#b9f3e0', '#5fe0c0'], pat: 'crack', s: 1.4, head: 'maw', hl: 1.4, bulk: 1.28, big: 1, brow: 1, sail: 1, glow: 1, d: '설원의 주인. 등의 돛에 밤하늘의 오로라가 흐른다.' }
+  { n: '아크로칸토스', z: 'snow', e: 'ice', g: [2.5, 1.6, 1.2, 12], sk: ['frost', 'roar', 'crush'], w: 1, b: 'biped', c: ['#2f3f78', '#b9f3e0', '#5fe0c0'], pat: 'crack', s: 1.4, head: 'maw', hl: 1.4, bulk: 1.28, big: 1, brow: 1, sail: 1, glow: 1, d: '설원의 주인. 등의 돛에 밤하늘의 오로라가 흐른다.' },
+  { n: '메갈로사르', z: 'field', e: 'leaf', g: [2.2, 1.6, 1.4, 11.6], sk: ['bite', 'tail', 'roar'], w: 2, b: 'biped', c: ['#1f9f9a', '#f3e2b4', '#173f63'], acc: '#f27a2a', pat: 'stripe', s: 1.18, head: 'maw', hl: 1.3, bulk: 1.2, big: 1, grin: 1, plates: 'crest', d: '세상에서 가장 먼저 이름을 얻은 공룡. 강가에 서서 누가 불러 주기를 웃으며 기다린다.' }
 ].map((s, i) => ({ id: i, ...s }));
 
 const HERO = [

@@ -1,4 +1,4 @@
-# 다이노 에이지 (v0.16.0)
+# 다이노 에이지 (v0.17.0)
 
 네 강이 만나는 도시 우르하라에서 시작하는 오리지널 3D 턴제 공룡 육성 RPG입니다. 외부 게임 엔진, 외부 그래픽, 외부 음원을 쓰지 않습니다. 음악도 직접 작곡하고 합성했습니다.
 
@@ -43,7 +43,7 @@ APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk
 
 | 파일 | 역할 |
 | --- | --- |
-| `www/js/data.js` | 공룡 30종, 기술, 아이템, 임무, 성장·피해 계산식 |
+| `www/js/data.js` | 공룡 31종, 기술, 아이템, 임무, 성장·피해 계산식 |
 | `www/js/models.js` | 공룡·사람·건물 3D 모델과 동작 |
 | `www/js/world.js` | 마을과 세 필드의 지형, 충돌 |
 | `www/js/battle.js` | 턴제 전투와 길들이기 |
@@ -52,7 +52,8 @@ APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk
 | `www/js/engine.js` | WebGL2 렌더러, 그림자, 파티클 |
 | `www/js/hq.js` | 고화질 전투 (설정에서 켬, 시험 중) |
 | `www/js/skin.js`, `www/js/trike.js` | 이음새 없는 공룡 몸을 만드는 도구, 예전 사실풍 트리케라토스 |
-| `www/js/toon.js`, `www/js/toonman.js` | 만화풍 공룡 30종, 만화풍 사람 |
+| `www/js/toon.js`, `www/js/toonman.js` | 만화풍 공룡, 만화풍 사람 |
+| `www/dino/30.js` | Blender로 빚은 메갈로사르. `tools/blender/`로 다시 만든다 |
 | `www/js/toonworld.js`, `www/js/toonprop.js`, `www/js/toontown.js` | 만화풍 배경 색과 테두리 선, 나무와 바위, 건물 |
 | `www/js/room.js` | 들어갈 수 있는 건물 안 16곳과 주민 |
 | `www/js/story.js` | 주민의 부탁, 자장가, 장면 대사, 임무 화면 |
