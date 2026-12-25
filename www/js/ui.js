@@ -69,7 +69,7 @@ const UI = {
   /** 새 공룡을 받을 자리가 없는가 */
   full() { const p = Game.p; return p.team.length >= 5 && p.ranch.length >= RANCH_MAX; },
   meetBtn() { const m = Game.p.meet; $('#meet').innerHTML = `${ic('meet')}<span>마주치면 <b>${MEET[m]}</b></span>`; $('#meet').hidden = !World.Z || !!World.Z.town; },
-  rideBtn() { const b = $('#ride'); b.hidden = !Game.p || !!World.Z?.room || !Game.p.team.some(d => d.hp > 0); b.classList.toggle('on', !!Game.ride); b.innerHTML = Game.ride ? ic('off') + '내리기' : ic('ride') + '탑승'; },
+  rideBtn() { const b = $('#ride'); if (Game.p && World.Z?.room) { b.hidden = false; b.classList.remove('on'); b.innerHTML = ic('home') + '밖으로'; return; } b.hidden = !Game.p || !Game.p.team.some(d => d.hp > 0); b.classList.toggle('on', !!Game.ride); b.innerHTML = Game.ride ? ic('off') + '내리기' : ic('ride') + '탑승'; },
   /** 오른쪽 큰 단추: 앞에 있는 것에 따라 말 걸기·겨루기·임무 이동·멈춤으로 바뀐다 */
   actBtn(k) { if (this.ak === k) return; this.ak = k; const [t, i, c] = { npc: ['말 걸기', 'talk', ''], shop: ['이용하기', 'shop', ''], door: ['들어가기', 'home', ''], foe: ['겨루기', 'sword', 'foe'], stop: ['멈추기', 'x', 'idle'], go: ['임무 가기', 'flag', 'idle'] }[k], b = $('#act'); b.className = c; b.innerHTML = ic(i) + t; $('#quest').classList.toggle('on', k === 'stop'); },
   bond(v) { $('#bondB').style.width = v + '%'; $('#bond').classList.toggle('full', v >= 100); },
