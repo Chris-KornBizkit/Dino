@@ -1,4 +1,4 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [story] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [story] [nest] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
@@ -8,12 +8,13 @@
 //   town    우르하라에서 모든 사람과 출입구까지 실제로 걸어가는지, 건물에 끼지 않는지
 //   room    건물 16곳에 걸어 들어가 말을 걸고 나오는지, 안에서 저장해도 마을에서 이어지는지
 //   story   주민의 부탁 전부를 받고 해내고 보상받기, 저장, 길 안내, 결말
+//   nest    알 품기와 깨우기, 짝짓기, 각성, 놓아주기와 그 저장
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'skin'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'nest', 'skin'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -157,7 +158,7 @@ const T = {
       const tick = n => { for (let i = 0; i < n; i++) { R.n = 0; Game.update(.05); } }, idle = async () => { for (let i = 0; i < 400 && Game.busy; i++) await new Promise(r => setTimeout(r, 25)); }, bad = [], up = s => !$(s).hidden;
       const p = Game.p = Game.fresh(1, '나래'); p.stats.talk = 1; p.team = [makeDino(12, 20)]; Game.healAll(); p.meet = 2; p.quest = 1; Game.st = 'play';
       const pages = () => { let n = 0; while (up('#talk') && n++ < 20) UI.acts.talkOk(); return n; }, keep = id => { const s = Game.sanitize(JSON.parse(JSON.stringify(Game.p))); return JSON.stringify([s.req, s.rd, s.trk]) === JSON.stringify([p.req, p.rd, p.trk]) || bad.push(id + ' 저장'); };
-      const meet = npc => { const z = Story.door(npc), out = ['chief', ...SHOPS.map(s => s.id)].includes(npc); if (out) { if (World.id !== 'village') World.load('village'); Game.enter('village', [0, 24, PI]); } else { World.load(z); Game.enter(z, Room.zone(z).spawn); } Game.door = null; Game.near = Game.npcs.find(n => n.s.id === npc); Game.interact(); };
+      const meet = npc => { const z = Story.door(npc), out = ['chief', ...SHOPS.map(s => s.id)].includes(npc); if (out) { if (World.id !== 'village') World.load('village'); Game.enter('village', [0, 24, PI]); } else { World.load(z); Game.enter(z, Room.zone(z).spawn); } UI.close(); Game.door = null; Game.near = Game.npcs.find(n => n.s.id === npc); Game.interact(); };
       /* 때가 되어야 열린다 */ World.load('village'); Game.enter('village', [0, 24, PI]); const open = () => { const L = []; for (const id in REQ) if (Story.next(p, REQ[id].by) === id) L.push(id); return L.join(); }, first = open(); 
       /* 길 안내만 따라가서 부탁 하나를 끝까지 */
       meet('h0'); pages(); const ask = up('#ask'); UI.acts.askY(); const got = p.req.h0a === 0 && p.trk === 'h0a'; Game.goQuest(); let t = 0; while (!p.rd.includes('h0a') && t++ < 6000) { tick(1); if (Game.busy) await idle(); if (up('#talk')) pages(); if (!Game.route && !Game.guide && t % 20 === 0) { Game.p.hp = 999; Game.goQuest(); } if (t % 200 === 0) await new Promise(r => setTimeout(r, 560)); } const walked = p.rd.includes('h0a');
@@ -167,6 +168,7 @@ const T = {
         meet(q.by); pages(); if (!up('#ask')) { bad.push(id + ' 받기'); break; } UI.acts.askY(); if (p.req[id] === undefined) { bad.push(id + ' 받기'); break; } keep(id); const gold = p.gold;
         if (k.k !== 'with' && k.k !== 'bring') { meet(q.by); pages(); if (p.rd.includes(id)) bad.push(id + ' 하기 전에 끝남'); }
         if (k.k === 'talk') { meet(k.npc); pages(); } else if (k.k === 'bring') p.bag[k.it] = k.n + 2; else if (k.k === 'with') p.team.push(makeDino(k.sp, 20));
+        else if (k.k === 'hatch') { p.eggs = [{ ...wildEgg('field'), w: 0 }]; Nest.hatch(0); } else if (k.k === 'breed') { const L = [makeDino(1, 12), makeDino(3, 12)]; p.gold += 5000; p.eggs = []; p.ranch.push(...L); Nest.pair = L.map(d => d.u); Nest.breed(); } else if (k.k === 'awake') { p.team[0].lv = 20; p.gold += 5000; p.bag.dust = 9; Nest.awake(p.team[0].u); }
         else { World.load(k.z); Game.enter(k.z, ZONES[k.z].spawn);
           if (k.k === 'find') { if (Story.spots.length !== k.n) bad.push(id + ' 물건 ' + Story.spots.length); const S = ZONES[k.z].spawn, L = [...Story.spots]; for (const s of L) { spots++; if (!World.path(S[0], S[1], s.x, s.z)) bad.push(id + ' 길 없음'); } for (let i = 0; i < L.length; i++) { Game.wild = []; Game.pc.x = L[i].x; Game.pc.z = L[i].z; Game.pc.y = L[i].y; tick(1); if (Story.have(p, id) !== i + 1) bad.push(id + ' 줍기'); keep(id); if (!i) { Game.enter(k.z, S); if (Story.spots.length !== k.n - 1) bad.push(id + ' 다시 와도 하나 줄어 있기'); } } }
           else if (k.k === 'jar') for (let i = 0; i < k.n; i++) Game.openJar({ x: 0, y: 0, z: 0 });
@@ -177,6 +179,30 @@ const T = {
       R.render = draw; return { want: Object.values(REQ).reduce((n, q) => n + (q.g.k === 'find' ? q.g.n : 0), 0), bad, first, ask, got, walked, t, spots, pr, all, song, q10, last, end, again, fin: p.fin && s.fin && s.quest === QUESTS.length, html, evil: JSON.stringify([evil.rd, evil.req, evil.trk]) };
     }); ok(r.first === 'h0a,h3a,h5a', '처음에는 가까운 부탁만 열림', r.first); ok(r.ask && r.got, '부탁을 들어주기로 하면 바로 따라감'); ok(r.walked, '길 안내만 따라가 부탁을 끝냄', `${(r.t * .05).toFixed(0)}초`); ok(r.pr, '신관을 만나면 새 임무가 이어짐');
     ok(!r.bad.length, '모든 부탁: 받기·해내기·저장·보상', r.bad.join(', ')); ok(r.all && r.song === 10, '부탁 전부와 자장가 열 줄', r.song); ok(r.spots === r.want, '찾을 물건은 모두 걸어갈 수 있는 곳', r.spots); ok(r.end === 6 && !r.again && r.fin, '결말은 한 번만', `${r.last} ${r.end}장`); ok(r.html, '임무 화면에 자장가가 보임'); ok(r.evil === '[["h0a"],{"h1a":4},""]', '이상한 기록은 걸러 냄', r.evil); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async nest() {
+    const g = await open(); const r = await g.p.evaluate(async () => {
+      UI.show('#title', false); const p = Game.p = Game.fresh(1, '나래'), o = {}, copy = () => Game.sanitize(JSON.parse(JSON.stringify(p))), count = s => document.querySelectorAll(s).length; p.stats.talk = 1; p.quest = 5; p.team = [makeDino(12, 20)]; Game.healAll(); Game.enter('village', [0, 24, PI]);
+      /* 짝짓기 2000번: 성장률 범위, 종, 물려받은 기술 */
+      const a = makeDino(3, 12), b = makeDino(26, 12), sum = g => g[0] + g[1] + g[2]; let fine = true, xs = 0;
+      for (let i = 0; i < 2000; i++) { const e = breedEgg(a, b), s = sum(e.g); if (![3, 26].includes(e.sp) || s < 4.47 || s > 5.33 || e.g[3] < 9.5 || e.g[3] > 12 || e.g.some(v => !(v > 0))) fine = false; if (e.x) { xs++; if (SP[e.sp].sk.includes(e.x) || !SKILLS[e.x]) fine = false; } } o.breed = fine && xs > 1000 && xs < 1800;
+      /* 좋은 새끼끼리 여섯 세대: 조금씩 좋아지되 끝없이 세지지 않는다 */
+      const q = d => sum(d.g) - sum(SP[0].g); let P = [makeDino(0, 12), makeDino(0, 12)]; const g0 = q(P[0]); for (let n = 0; n < 6; n++) P = Array.from({ length: 6 }, () => ({ sp: 0, g: breedEgg(P[0], P[1]).g, lv: 12 })).sort((x, y) => q(y) - q(x)).slice(0, 2); o.gen = q(P[0]) > g0 - .02 && q(P[0]) <= .92 && gradeOf(P[0]) === 'S';
+      /* 화면을 눌러 짝짓기, 품기, 깨우기 */
+      p.ranch = [a, b]; p.gold = 5000; UI.acts.ranchBack(); $('[data-a=nest]').click(); const card = u => $(`[data-a=mate][data-v="${u}"]`).click(); card(a.u); o.dis = !$('[data-a=breed]'); card(b.u); const gold = p.gold; $('[data-a=breed]').click(); o.paid = gold - p.gold === 150 + 25 * 24 && p.eggs.length === 1 && p.eggs[0].w === NEST.need;
+      p.eggs[0].sp = 3; p.eggs[0].x = 'frost'; o.save = JSON.stringify(copy().eggs) === JSON.stringify(p.eggs); Nest.hatch(0); o.early = p.eggs.length === 1; let wins = 0; while (p.eggs[0].w > 0 && wins++ < 50) Game.afterBattle('win', { beat: [], tamed: [] }); o.wins = wins;
+      UI.menu('team'); o.dot = !!$('#tabs [data-v=team] > i'); $('[data-a=hatch]').click(); const k = p.team.at(-1); o.hatch = !p.eggs.length && p.team.length === 2 && k.lv === 1 && k.sp === 3 && k.x === 'frost' && p.dex[3] === 2; k.lv = 5; o.skill = dinoSkills(k).includes('frost');
+      /* 각성 */
+      const d = p.team[0]; d.lv = 14; p.gold = 1e6; p.bag.dust = 100; Nest.awake(d.u); o.low = !d.aw; d.lv = 50; const before = dinoStat(d), g = p.gold; for (let i = 0; i < 5; i++) Nest.awake(d.u); const after = dinoStat(d); o.awake = d.aw === 3 && p.bag.dust === 59 && g - p.gold === 16100 && Math.abs(after.atk / before.atk - 1.24) < .02 && d.hp === after.hp; const s2 = copy(); o.save2 = s2.team[0].aw === 3 && s2.team[0].hp === after.hp && s2.team[1].x === 'frost';
+      /* 놓아주기 */
+      const dust = p.bag.dust; Nest.free(a.u); UI.acts.askN(); o.keep = p.ranch.includes(a); Nest.free(a.u); UI.acts.askY(); o.free = !p.ranch.includes(a) && p.bag.dust === dust + 2; Nest.free(d.u); o.mine = $('#ask').hidden && p.team.includes(d);
+      /* 이상한 기록 */
+      const e = Game.sanitize({ ...JSON.parse(JSON.stringify(p)), eggs: [{ sp: 999, g: ['x'], w: -5, x: 'constructor' }, null, 3, {}, {}], team: [{ ...d, aw: 99, x: 'm_fire' }, { ...k, x: 'ram' }] }); o.evil = !!e && e.eggs.length === 3 && e.eggs.every(x => SP[x.sp] && x.g.every(Number.isFinite) && x.w >= 0 && x.w <= 100 && !x.x) && e.team[0].aw === 3 && !e.team[0].x && !e.team[1].x;
+      /* 달빛가루는 팔지 않는다 */
+      UI.S = SHOPS[2]; UI.s_general(); const n = p.bag.dust; UI.buy('dust', 1); o.shop = !$('[data-a=buyi][data-v=dust]') && count('[data-a=buyi]') === 6 && p.bag.dust === n; UI.close();
+      /* 전투에 나가면 각성한 만큼 기운을 더 갖고 시작한다 */
+      Game.enter('field', ZONES.field.spawn); Game.startBattle({ sp: 0, lv: 3 }); const u = Battle.units.find(u => u.d === d); o.fight = u.en === 5 && u.aw === 3 && Battle.units.filter(u => u.foe).every(u => !u.aw && u.en === 2); return o;
+    }); await quit(g.p); ok(r.breed, '짝짓기 2000번: 정해진 성장률과 기술만 나옴'); ok(r.gen, '세대를 거치면 좋아지되 한도가 있음'); ok(r.dis && r.paid, '두 마리를 골라야 짝지을 수 있고 값을 치름'); ok(r.early && r.wins > 5 && r.wins < 25, '이기면 알이 따뜻해짐', `${r.wins}번`); ok(r.dot && r.hatch && r.skill, '깨우면 물려받은 기술을 가진 새끼가 나옴', [r.dot, r.hatch, r.skill].join()); ok(r.low && r.awake, '각성 세 단계: 레벨·재료·능력치'); ok(r.save && r.save2, '알·각성·기술이 저장됨', [r.save, r.save2].join()); ok(r.keep && r.free && r.mine, '놓아주기는 물어본 뒤에만, 우리의 공룡만'); ok(r.evil, '이상한 기록은 걸러 냄'); ok(r.shop, '달빛가루는 팔지 않음'); ok(r.fight, '각성한 만큼 기운을 더 갖고 싸움'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
   },
   async balance() {
     const g = await open(), r = await g.p.evaluate(async () => {

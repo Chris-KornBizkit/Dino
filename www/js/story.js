@@ -60,6 +60,15 @@ const REQ = {
     ask: ['앗, 마침 잘 왔어요! 들판 못가에 낚싯바늘을 흘리고 왔지 뭐예요. 공룡이 밟으면 큰일인데.', '세 개예요. 아버지가 물려주신 거라 꼭 찾아야 해요!'], wait: ['들판 서쪽의 큰 못이에요. 물가를 따라 돌면 반짝일 거예요.'], end: ['찾았다! 고마워요. 이 바늘은 미늘이 없어요. 물고기가 다치지 않거든요.', '그런데 낚아서 놓아줄 거면 왜 낚는 걸까요? 아버지가 까닭을 말해 줬는데… 그 말이 생각 안 나요.'] },
   h8b: { by: 'h8', need: 6, lv: 27, t: '얼음 밑의 목소리', d: '설원의 언 못 둘레에서 얼음 구슬 3개를 찾는다.', g: { k: 'find', z: 'snow', n: 3, it: '얼음 구슬', c: '#1fa9cc', near: 1 }, r: { gold: 1500, honey: 3 }, song: 8,
     ask: ['설원의 언 못에는 옛 목소리가 얼어 있대요. 아버지가 마지막으로 낚시를 간 곳도 거기예요.', '못가의 얼음 구슬을 세 개만 가져다줄래요? 녹이면… 들을 수 있을지도 몰라요.'], wait: ['설원 남쪽의 언 못이에요. 얼음 구슬은 물빛으로 빛나요.'], end: ['쉿, 들려요. …여울아. 낚는 건 잡으려는 게 아니란다. 잘 지내느냐고 묻는 거지. 줄 끝에서 톡톡, 하고 대답이 오잖니.', '아버지 목소리예요. 네 강을 다 따라가 보고 꼭 돌아오겠다고 했어요. 그래서 내가 여기서 기다리고 있었던 거예요.', '강을 건널 때마다 부르던 노래예요. 이제 안 잊을 거예요.'] },
+  /* 공룡 우리의 모루: 알과 각성을 알려 준다 */
+  r_a: { by: 'ranch', need: 3, lv: 8, t: '모루의 둥지', d: '붉은열매 6개를 가져다준다.', g: { k: 'bring', it: 'berry', n: 6 }, r: { gold: 250, egg: 5 },
+    ask: ['쉿, 조용히! 어미를 잃은 알을 하나 주웠는데, 우리는 너무 시끄러워서 깨어나질 못해.', '둥지에 깔 붉은열매 여섯 개만 구해 줘. 그럼 이 알은 네게 맡길게. 발걸음이 고른 사람 품이 제일 좋거든.'], wait: ['붉은열매 여섯 개야. 잘 익은 걸로 부탁해!'], end: ['포근하겠다! 자, 여기 알이야. 떨어뜨리지 말고.', '함께 걷고 겨루다 보면 따뜻해질 거야. 껍질이 톡톡 울리면 공룡 메뉴에서 깨워 줘.'] },
+  r_b: { by: 'ranch', need: 3, lv: 10, t: '첫 울음', d: '알을 하나 깨운다.', g: { k: 'hatch', n: 1 }, r: { gold: 400, dust: 5 },
+    ask: ['알은 잘 품고 있어? 깨어나면 꼭 나한테 먼저 알려 줘. 첫 울음소리가 어땠는지 궁금하거든!'], wait: ['걷거나 이기면 따뜻해져. 공룡 메뉴에서 얼마나 자랐는지 볼 수 있어.'], end: ['삐이, 하고 울었다고? 아아, 직접 들었어야 했는데!', '이건 알껍데기에 남은 달빛가루야. 달이 깨질 때 온 세상에 조금씩 내려앉은 거지. 모아 두면 쓸 데가 있어.'] },
+  r_c: { by: 'ranch', need: 4, lv: 15, t: '둘이서 하나', d: '공룡 우리에서 두 마리를 짝지어 알을 얻는다.', g: { k: 'breed', n: 1 }, r: { gold: 900, dust: 5 },
+    ask: ['사이좋은 두 마리를 한 둥지에 두면 알을 낳기도 해. 새끼는 부모의 좋은 점을 닮지.', '종이 달라도 괜찮아. 그럴 땐 다른 쪽 부모의 기술을 물려받기도 하거든. 한번 해 볼래?'], wait: ['여기서 "짝지어 알 얻기"를 누르면 돼. 둘 다 Lv 10은 넘어야 해.'], end: ['벌써 둘이 알을 번갈아 품고 있네. 보기 좋다.', '좋은 부모에서 좋은 새끼가, 그 새끼에서 또 더 좋은 새끼가 나와. 서두르지 말고 오래오래 봐.'] },
+  r_d: { by: 'ranch', need: 4, lv: 18, t: '달빛을 품은 등', d: '공룡을 한 번 각성시킨다.', g: { k: 'awake', n: 1 }, r: { gold: 1200, dust: 8 },
+    ask: ['달빛가루를 등에 발라 주면 공룡이 옛날 힘을 떠올린대. 할아버지는 그걸 각성이라고 불렀어.', 'Lv 15가 넘은 아이라면 견딜 수 있을 거야. 공룡의 상세 화면에서 할 수 있어.'], wait: ['가루가 모자라면 산지나 설원에서 겨뤄 봐. 우리의 공룡을 고향으로 놓아주어도 조금 남기고 가.'], end: ['와, 등에서 빛이 피어오르잖아! 달이 아직 하나였을 땐 모두 저런 모습이었대.', '세 번까지 떠올릴 수 있다더라. 끝까지 간 아이를 나도 꼭 한번 보고 싶어.'] },
   /* 신관 달무리 */
   p_a: { by: 'priest', need: 4, lv: 13, t: '빈 그릇', d: '촌장 해오름에게 신전의 그릇에 대해 묻는다.', g: { k: 'talk', npc: 'chief', n: 1 }, r: { gold: 400, honey: 1 },
     ask: ['첫 조각이 돌아왔군요. 그릇이 희미하게 울렸습니다.', '그런데 이 그릇에는 무언가를 새겼다가 지운 자국이 있어요. 촌장님은 아실까요? 여쭈어봐 주세요.'], wait: ['촌장님은 달지기나무 앞에 계십니다.'],
@@ -90,6 +99,7 @@ const Story = {
   bits: v => { let n = 0; for (; v; v >>= 1) n += v & 1; return n; },
   have(p, id) { const g = REQ[id].g, v = p.req[id] || 0; return Math.min(g.n, g.k === 'bring' ? p.bag[g.it] || 0 : g.k === 'with' ? +p.team.some(d => d.sp === g.sp) : g.k === 'find' ? this.bits(v) : v); },
   full(p, id) { return this.have(p, id) >= REQ[id].g.n; },
+  shop: npc => SHOPS.some(s => s.id === npc),
   who(npc) { return npc === 'priest' ? PRIEST : npc === 'chief' ? CHIEF : npc[0] === 'h' && npc.length === 2 ? { n: FOLK[npc[1]].n.replace('의 집', '') + ' ' + FOLK[npc[1]].who } : SHOPS.find(s => s.id === npc); },
   door: npc => npc === 'priest' ? 'in_temple' : npc === 'chief' ? 'in_tree' : 'in_' + npc,
   /** 머리 위 표시: ? 끝낼 수 있음, ! 새 부탁, 말할 상대. 화면을 갱신할 때 한 번만 계산한다 */
@@ -108,9 +118,9 @@ const Story = {
     const p = Game.p, s = n.s; if (!p.stats.talk) return false;
     for (const id in p.req) { const q = REQ[id]; if (q.g.k === 'talk' && q.g.npc === s.id && !p.req[id]) { this.tell(s, q.say, () => { p.req[id] = 1; this.step(id); }); return true; } }
     if (s.id === 'priest' && QUESTS[p.quest]?.k === 'priest') { this.tell(s, PRIESTSAY, () => { p.priest = 1; Game.checkQuest(); UI.hud(); Game.save(); }); return true; }
-    const id = this.next(p, s.id); if (!id) return false; const q = REQ[id];
-    if (p.req[id] === undefined) this.tell(s, q.ask, () => UI.ask(`${q.t}\n${q.d}\n권장 Lv ${q.lv}`, '들어주기', '나중에', () => this.take(id)));
-    else if (this.full(p, id)) this.tell(s, q.end, () => this.finish(id)); else this.tell(s, q.wait); return true;
+    const id = this.next(p, s.id), after = this.shop(s.id) ? () => UI.shop(s) : undefined; if (!id) return false; const q = REQ[id];
+    if (p.req[id] === undefined) this.tell(s, q.ask, () => UI.ask(`${q.t}\n${q.d}\n권장 Lv ${q.lv}`, '들어주기', '나중에', () => this.take(id), after));
+    else if (this.full(p, id)) this.tell(s, q.end, () => this.finish(id)); else this.tell(s, q.wait, after); return true;
   },
   take(id) { const p = Game.p; if (p.req[id] !== undefined || p.rd.includes(id)) return; p.req[id] = 0; p.trk = id; Snd.play('buff'); UI.toast('부탁을 받았습니다: ' + REQ[id].t); if (this.full(p, id)) this.step(id); this.place(); UI.hud(); Game.save(); },
   finish(id) {
@@ -148,7 +158,7 @@ const Story = {
   go(id) {
     const p = Game.p, q = REQ[id], g = q.g, P = Game.pc, near = L => L.sort((a, b) => dist2(a.x, a.z, P.x, P.z) - dist2(b.x, b.z, P.x, P.z))[0]; if (this.full(p, id)) return this.walkNpc(q.by); if (g.k === 'talk') return this.walkNpc(g.npc);
     if (g.k === 'bring') { UI.toast(`${ITEMS[g.it].n}은 잡화 상점에 있습니다`); return this.walkNpc('general'); } if (g.k === 'with') { UI.toast('공룡 우리에서 데려올 수 있습니다'); return this.walkNpc('ranch'); }
-    if (World.id !== g.z) return Game.toZone(g.z); if (g.k === 'win' || g.k === 'tame') return this.hunt(g.z, s => !g.e || s.e === g.e);
+    if (g.k === 'hatch') return p.eggs.some(e => !e.w) ? UI.menu('team') : UI.toast(p.eggs.length ? '함께 걷거나 이기면 알이 따뜻해집니다' : '알은 전투에서 얻거나 공룡 우리에서 짝지어 얻습니다'); if (g.k === 'awake') return UI.menu('team'); if (g.k === 'breed') return this.walkNpc('ranch'); if (World.id !== g.z) return Game.toZone(g.z); if (g.k === 'win' || g.k === 'tame') return this.hunt(g.z, s => !g.e || s.e === g.e);
     const s = near(g.k === 'jar' ? (World.loot || []).filter(l => l.t <= 0) : this.spots.filter(s => s.id === id)); if (s) Game.walkTo(s.x, s.z, { spot: 1 }); else UI.toast('조금 뒤에 다시 찾아보세요');
   },
   /** 자장가를 모으는 임무: 되찾을 수 있는 노래를 가진 사람에게 간다 */

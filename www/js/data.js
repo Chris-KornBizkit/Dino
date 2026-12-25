@@ -73,7 +73,8 @@ const HERO = [
 
 const ITEMS = {
   berry: { n: '붉은열매', p: 25, heal: 90, d: '체력 90 회복' }, honey: { n: '꿀뭉치', p: 95, heal: 300, d: '체력 300 회복' }, revive: { n: '되살이풀', p: 130, rev: .5, d: '쓰러진 아군을 절반 체력으로 일으킨다' },
-  reed: { n: '갈대피리', p: 18, tame: 1, d: '공룡을 길들인다' }, silver: { n: '은빛피리', p: 110, tame: 1.7, d: '길들이기 성공률 1.7배' }, feather: { n: '귀환깃털', p: 45, warp: 1, d: '우르하라로 돌아간다' }
+  reed: { n: '갈대피리', p: 18, tame: 1, d: '공룡을 길들인다' }, silver: { n: '은빛피리', p: 110, tame: 1.7, d: '길들이기 성공률 1.7배' }, feather: { n: '귀환깃털', p: 45, warp: 1, d: '우르하라로 돌아간다' },
+  dust: { n: '달빛가루', d: '공룡을 각성시킨다' }
 };
 const GEAR = {
   w1: { t: 'w', n: '부싯돌', v: 6, p: 90, lv: 1 }, w2: { t: 'w', n: '뿔날', v: 14, p: 380, lv: 7 }, w3: { t: 'w', n: '불돌', v: 26, p: 1300, lv: 15 }, w4: { t: 'w', n: '서릿날', v: 42, p: 3600, lv: 24 }, w5: { t: 'w', n: '달조각', v: 62, p: 8800, lv: 34 },
@@ -121,13 +122,27 @@ const baseStat = (g, l) => ({ atk: 6 + g[0] * 3 + g[0] * (l - 1), def: 5 + g[1] 
 /** 개체마다 성장률이 다르다. 공·방·순 합은 4.5~5.3, 체력은 9.5~12 범위를 벗어나지 않는다 */
 function rollGrowth(sp) {
   const v = () => (Math.random() + Math.random() - 1) * .16; let g = sp.g.map((x, i) => i === 3 ? clamp(x + v() * 3, 9.5, 12) : Math.max(.3, x + v()));
-  const s = g[0] + g[1] + g[2], t = clamp(s, 4.5, 5.3); if (s !== t) { const d = (t - s) / 3; g = [g[0] + d, g[1] + d, g[2] + d, g[3]]; } return g.map(x => Math.round(x * 100) / 100);
+  return fitGrowth(g);
 }
+/** 공·방·순 합과 체력을 정해진 범위에 맞춘다 */
+function fitGrowth(g) { const s = g[0] + g[1] + g[2], t = clamp(s, 4.5, 5.3), d = (t - s) / 3; return [...g.slice(0, 3).map(x => Math.max(.3, x + d)), clamp(g[3], 9.5, 12)].map(x => Math.round(x * 100) / 100); }
+/* 알: 품을 수 있는 수, 필요한 온기, 이길 때와 1m 걸을 때 오르는 온기, 짝짓기 레벨과 값[기본, 두 마리 레벨 합마다], 전투에서 얻을 확률 */
+const NEST = { max: 3, need: 100, win: 7, walk: .06, lv: 10, gold: [150, 25], drop: .035 };
+/* 각성 단계마다 필요한 것. 한 단계에 모든 능력이 AWK 만큼 오른다 */
+const AWAKE = [{ lv: 15, dust: 4, gold: 600 }, { lv: 30, dust: 12, gold: 3500 }, { lv: 45, dust: 25, gold: 12000 }], AWK = .08;
+/** 이긴 공룡 하나마다 달빛가루를 얻을 확률과, 우두머리가 주는 수 */
+const DUST = { field: .05, mount: .11, snow: .18, lord: 6 };
+/** 새끼가 물려받을 수 있는 기술: 부모가 가졌지만 그 종은 모르는 것 */
+const breedSkills = (a, b, sp) => [...new Set([a, b].flatMap(d => [...SP[d.sp].sk, d.x]))].filter(k => k && (sp === undefined ? !(SP[a.sp].sk.includes(k) && SP[b.sp].sk.includes(k)) : !SP[sp].sk.includes(k)));
+function breedEgg(a, b) {
+  const sp = Math.random() < .5 ? a.sp : b.sp, dev = d => d.g.map((v, i) => v - SP[d.sp].g[i]), A = dev(a), B = dev(b), g = SP[sp].g.map((v, i) => { const m = i === 3 ? 3 : 1, x = Math.random() < .68 ? Math.max(A[i], B[i]) : Math.min(A[i], B[i]); return v + clamp(x + rand(-.03, .06) * m, -.3 * m, .3 * m); }), X = breedSkills(a, b, sp), e = { sp, g: fitGrowth(g), w: NEST.need }; if (X.length && Math.random() < .7) e.x = pick(X); return e;
+}
+const wildEgg = z => { const L = SP.filter(s => s.z === z && s.w > 1.5); let r = rand(L.reduce((n, s) => n + s.w, 0)), s = L[0]; for (const q of L) { r -= q.w; if (r <= 0) { s = q; break; } } return { sp: s.id, g: rollGrowth(s), w: NEST.need }; };
 function gradeOf(d) { const b = SP[d.sp].g, k = (d.g[0] + d.g[1] + d.g[2]) - (b[0] + b[1] + b[2]) + (d.g[3] - b[3]) * .3; return k > .16 ? 'S' : k > .05 ? 'A' : k > -.09 ? 'B' : 'C'; }
 let uid = 1;
 function makeDino(sp, lv, o = {}) { const d = { u: Date.now().toString(36) + (uid++).toString(36), sp, lv, exp: 0, g: rollGrowth(SP[sp]), nick: '', ...o }; d.hp = Math.round(baseStat(d.g, lv).hp); return d; }
-const dinoStat = d => { const s = baseStat(d.g, d.lv); for (const k in s) s[k] = Math.round(s[k]); return s; };
-const dinoSkills = d => SP[d.sp].sk.filter((_, i) => d.lv >= [1, 8, 18][i]);
+const dinoStat = d => { const s = baseStat(d.g, d.lv), m = 1 + (d.aw || 0) * AWK; for (const k in s) s[k] = Math.round(s[k] * m); return s; };
+const dinoSkills = d => { const L = SP[d.sp].sk.filter((_, i) => d.lv >= [1, 8, 18][i]); if (d.x && d.lv >= 5) L.push(d.x); return L; };
 const dinoName = d => d.nick || SP[d.sp].n;
 function heroStat(p) { const h = HERO[p.hero], s = baseStat(h.g, p.lv), q = p.pts; s.atk += q.atk + (GEAR[p.eq.w]?.v || 0); s.def += q.def + (GEAR[p.eq.a]?.v || 0); s.spd += q.spd + (GEAR[p.eq.c]?.v || 0); s.hp += q.hp * 5; s.spd *= WTYPE[weaponOf(p).k].spd || 1; for (const k in s) s[k] = Math.round(s[k]); return s; }
 const heroSkills = p => [...HERO[p.hero].sk.filter((_, i) => p.lv >= [1, 10][i]), ...WTYPE[weaponOf(p).k].sk.filter((_, i) => p.lv >= [1, 6, 14][i])];
