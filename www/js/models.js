@@ -141,15 +141,36 @@ function stride(m, dt, h) {
 /** 한 발의 위치: [앞뒤, 높이, 발목 젖힘] */
 function footAt(p, m, h) { p = ((p % 1) + 1) % 1; const D = m.D, S = m.S, w = m.wk; if (p < D) { const t = p / D; return [lerp(S / 2, -S / 2, t) * w, 0, w * (smooth(.62, 1, t) * .55 - (1 - smooth(0, .14, t)) * .12)]; } const t = (p - D) / (1 - D), e = t * t * (3 - 2 * t); return [lerp(-S / 2, S / 2, e) * w, Math.sin(PI * Math.pow(t, .8)) * h * lerp(.13, .25, m.rn) * w, w * lerp(.55, -.12, smooth(.1, .95, t)) + w * Math.sin(PI * t) * .45]; }
 
+/* 사람 걸음: 뒤꿈치로 딛고 발볼로 민다. 속도가 오르면 보폭이 먼저 길어지고, 달리면 두 발이 함께 뜨는 순간이 생긴다 */
+function strideHuman(m, dt, h) {
+  const v = dt > 0 ? Math.min(12, (m.vd || 0) / dt) : m.v || 0, o = m.v || 0; m.vd = 0; if (dt > 0) { m.v = lerp(o, v, 1 - Math.exp(-dt * 10)); m.ac = lerp(m.ac || 0, clamp((m.v - o) / dt * .012, -.1, .14), 1 - Math.exp(-dt * 8)); }
+  const s = m.v || 0, run = smooth(2, 3.7, s), S = h * lerp(lerp(.42, .88, smooth(.2, 1.9, s)), 1.18, run), D = lerp(.62, .36, run); if (dt > 0) m.ph = ((m.ph || 0) + Math.min(2.3, s * D / S) * dt) % 1; m.wk = smooth(.05, .7, s); m.rn = run; m.S = S; m.D = D; return m.ph || 0;
+}
+const FH = [0, 0, 0];
+/** 사람 발: [앞뒤, 높이, 발끝을 내린 각]. 디딘 동안은 땅에 붙어 몸과 같은 빠르기로 뒤로 간다 */
+function footHuman(p, m, h) {
+  p = ((p % 1) + 1) % 1; const D = m.D, S = m.S, w = m.wk, rn = m.rn, F = lerp(.5, .4, rn) * S, B = F - S, hs = lerp(.34, .1, rn), to = lerp(.72, 1.05, rn); let z, q, y = 0;
+  if (p < D) { const t = p / D; z = lerp(F, B, t); q = -hs * (1 - smooth(0, .2, t)) + to * Math.pow(smooth(.5, 1.12, t), 1.3) * 1.15; }
+  else { const t = (p - D) / (1 - D), k = -S / D * (1 - D), t2 = t * t, t3 = t2 * t; z = (2 * t3 - 3 * t2 + 1) * B + (t3 - 2 * t2 + t) * k + (3 * t2 - 2 * t3) * F + (t3 - t2) * k * .6; const q0 = to * Math.pow(smooth(.5, 1.12, 1), 1.3) * 1.15; q = lerp(q0, -hs, smooth(.05, .85, t)) + Math.sin(PI * Math.min(1, t * 1.6)) * .3 * rn; y = Math.pow(Math.sin(PI * Math.pow(t, .82)), 1.15) * h * lerp(.055, .36, rn); }
+  q *= w; const c = Math.cos(q); if (q > 0) { FH[0] = z * w + .09 * (1 - c); FH[1] = y * w + .09 * Math.sin(q); } else { FH[0] = z * w - .06 * (1 - c); FH[1] = y * w - .06 * Math.sin(q); } FH[2] = q; return FH;
+}
+
 /** 공룡·사람 공용 절차적 애니메이션. atk: 공격 동작 0~1, dead: 쓰러짐 0~1 */
 function animate(m, dt, mv = 0, spd = 1) {
   const b = m.by, t = m.t += dt * spd, a = m.atk || 0, br = Math.sin(t * 1.9), dead = m.dead || 0, A = Math.sin(a * PI);
   if (m.kind === 'human') {
-    const h = .86, p = stride(m, dt, h), w = m.wk, rn = m.rn, c2 = Math.cos(p * TAU * 2), s1 = Math.sin(p * TAU), pose = m.sit || m.guard || a || dead, bob = -w * (.012 + rn * .035) - .012 + c2 * -w * lerp(.012, .03, rn) - A * .05;
-    b.body.p[1] = bob; b.body.r[0] = w * lerp(.035, .2, rn) + A * .16; b.body.r[1] = -s1 * .07 * w; b.body.r[2] = s1 * .025 * w; b.lL.p[1] = b.lL.b[1] + bob; b.lR.p[1] = b.lR.b[1] + bob;
-    if (!m.sit) for (const [s, q] of [['L', 0], ['R', .5]]) { const f = footAt(p + q, m, h), st = (s === 'L' ? .07 : -.05) * (1 - w) + (a ? (s === 'L' ? .2 : -.18) * A : 0) + (m.guard ? (s === 'L' ? .17 : -.15) : 0); solveLeg(b['l' + s], b['k' + s], b['t' + s], h + bob, f[0] + st, f[1], .4, .395, .068, f[2] * .8, 1, 0); }
-    b.lL.r[2] = -.03; b.lR.r[2] = .03; const sw = lerp(.42, .85, rn) * w; b.aL.r[0] = s1 * -sw + br * .02 + .03; b.aR.r[0] = s1 * sw - br * .02 + .03; b.aL.r[2] = -.12 - br * .01; b.aR.r[2] = .12 + br * .01; b.eL.r[0] = -.22 - lerp(.25, 1.15, rn) * w - Math.max(0, s1) * .25 * w; b.eR.r[0] = -.26 - lerp(.2, 1.05, rn) * w - Math.max(0, -s1) * .25 * w; b.aL.r[1] = b.aR.r[1] = 0;
-    b.head.r[0] = -b.body.r[0] * .6 + br * .012 - A * .06; b.head.r[1] = (m.lookY || 0) * .9 + (m.still ? 0 : Math.sin(t * .55) * .14 * (1 - w)) - b.body.r[1]; b.head.r[2] = Math.sin(t * .4) * .025;
+    const h = .86, p = strideHuman(m, dt, h), w = m.wk, rn = m.rn, D = m.D, cs = Math.cos((p - .03) * TAU), mid = Math.cos((p - D / 2) * TAU * 2), sd = Math.sin((p - .04) * TAU);
+    /* 걸을 때는 한 발로 설 때 가장 높고, 달릴 때는 두 발이 뜬 순간 가장 높다 */
+    const bob = -w * lerp(.034, .078, rn) - .01 + mid * w * lerp(.014, -.036, rn) - A * .05, sway = -sd * w * lerp(.017, .008, rn), hip = cs * w * lerp(.026, .05, rn), yaw = -cs * w * lerp(.085, .2, rn);
+    b.body.p[0] = sway; b.body.p[1] = bob; b.body.r[0] = w * lerp(.045, .2, rn) + (m.ac || 0) + A * .16; b.body.r[1] = yaw; b.body.r[2] = sd * w * lerp(.022, .03, rn);
+    for (const q of [0, 1]) { const L = b[q ? 'lR' : 'lL']; L.p[0] = L.b[0] + sway; L.p[1] = L.b[1] + bob; L.p[2] = q ? -hip : hip; }
+    if (!m.sit) for (const q of [0, 1]) { const f = footHuman(p + q * .5, m, h), S = q ? 'R' : 'L', st = (q ? -.05 : .07) * (1 - w) + (a ? (q ? -.18 : .2) * A : 0) + (m.guard ? (q ? -.15 : .17) : 0); solveLeg(b['l' + S], b['k' + S], b['t' + S], h + bob, f[0] + st - (q ? -hip : hip), f[1], .4, .395, .068, -f[2], 1, 0); b['l' + S].r[2] = (q ? .03 - w * .075 : -.03 + w * .075) - sway * 1.2; }
+    /* 팔은 같은 쪽 다리와 반대로 흔들린다. 긴 무기를 든 팔은 덜 흔들고 무기의 기울기를 지킨다 */
+    const lg = m.wp === 'spear' || m.wp === 'staff', sw = lerp(.4, .78, rn) * w, sR = sw * (lg ? .35 : 1), fL = Math.max(0, -cs), fR = Math.max(0, cs); b.aL.r[0] = cs * sw - w * .06 + br * .02 + .03; b.aR.r[0] = -cs * sR - w * .04 - br * .02 + .03; b.aL.r[2] = -.12 - br * .01 + fL * w * .1; b.aR.r[2] = .12 + br * .01 - fR * w * (lg ? 0 : .1); b.aL.r[1] = b.aR.r[1] = 0;
+    b.eL.r[0] = -.2 - w * lerp(.12, 1.2, rn) - fL * w * lerp(.3, .25, rn); b.eR.r[0] = -.24 - w * (lg ? lerp(.15, .75, rn) : lerp(.12, 1.2, rn) + fR * lerp(.3, .25, rn));
+    if (b.wp && m.wr && !a) { const T = b.aR.r[0] + b.eR.r[0] + b.body.r[0]; m.hold = lg ? lerp(-1.5, -.42, rn * w) - T : m.wr[0]; }
+    for (const q of [0, 1]) { const g = -b[q ? 'lR' : 'lL'].r[0] - .04; b['f' + q].r[0] = -Math.max(0, g) * .85 - rn * w * .05; b['f' + (q + 2)].r[0] = (Math.max(0, -g) * 1.02 + b.body.r[0] + rn * w * .12) * (m.cp ? .55 : 1); }
+    b.head.r[0] = -b.body.r[0] * .75 + br * .012 - A * .06 + mid * w * .012; b.head.r[1] = (m.lookY || 0) * .9 + (m.still ? 0 : Math.sin(t * .55) * .14 * (1 - w)) - yaw; b.head.r[2] = Math.sin(t * .4) * .025 * (1 - w) - b.body.r[2] * .8;
     if ((m.nb -= dt) < 0) { m.nb = rand(2, 5.5); m.bt = .13; } m.bt = Math.max(0, (m.bt || 0) - dt); m.o.bk = m.bt > 0 || dead > .5 ? 1 : 0;
     if (a) { /* 무기마다 다른 공격 자세 */
       const k = a < .4 ? smooth(0, .4, a) : 1, u = smooth(.4, .72, a), P = m.pose || { spear: 'thrust', bow: 'bow', staff: 'cast', flute: 'cast', sling: 'throw', boomerang: 'throw' }[m.wp] || 'slash', rec = 1 - smooth(.82, 1, a);
@@ -158,15 +179,16 @@ function animate(m, dt, mv = 0, spd = 1) {
       if (P === 'bow') { b.aL.r[0] = -1.5 * k; b.eL.r[0] = -.06; b.aL.r[2] = 0; b.aR.r[0] = -1.45 * k; b.aR.r[1] = .75 * k; b.eR.r[0] = lerp(-.4, -2.25, k) + u * .7; b.body.r[1] = .5 * k * rec; b.head.r[1] = -.45 * k * rec; if (b.wp2) b.wp2.r[0] = -PI / 2 + .12; }
       if (P === 'cast') { b.aR.r[0] = -2.5 * k + u * 1.05; b.eR.r[0] = -.35; b.aL.r[0] = -1.1 * k - u * .35; b.aL.r[2] = -.45 * k; b.eL.r[0] = -.5; b.body.r[0] = -.14 * k + u * .3; b.body.r[1] = 0; if (b.wp) b.wp.r[0] = -1.38 + 1.1 * k; }
       if (P === 'throw') { b.aR.r[0] = lerp(0, -2.95, k) + u * 2; b.aR.r[2] = .35; b.eR.r[0] = -1.55 * k + u * 1.45; b.aL.r[0] = -1.05 * k; b.eL.r[0] = -.3; b.body.r[1] = (.65 * k - u * 1.15) * rec; }
-    } else if (b.wp && m.wr) b.wp.r[0] = m.wr[0]; if (b.wp && !m.wr) m.wr = [...b.wp.r]; if (!a && b.wp2 && m.wp === 'bow') b.wp2.r[0] = -1.45 - w * .2;
+    } else if (b.wp && m.wr) b.wp.r[0] = m.hold ?? m.wr[0]; if (b.wp && !m.wr) m.wr = [...b.wp.r]; if (!a && b.wp2 && m.wp === 'bow') b.wp2.r[0] = -1.45 - w * .2;
     if (m.guard) { b.aL.r[0] = -1.25; b.eL.r[0] = -1.15; b.aR.r[0] = -1.05; b.eR.r[0] = -1.35; b.aL.r[1] = -.3; b.aR.r[1] = .3; b.body.r[0] = .12; }
     if (m.pipe) { b.aR.r[0] = -1.02 + br * .04; b.aL.r[0] = -1.08 - br * .04; b.eR.r[0] = b.eL.r[0] = -1.62; b.aR.r[2] = -.3; b.aL.r[2] = .28; b.head.r[0] = .1; }
-    if (m.sit) { const j = m.sitB || 0; for (const s of ['L', 'R']) { const g = s === 'L' ? -1 : 1; b['l' + s].r[0] = -1.15; b['l' + s].r[2] = g * .6; b['k' + s].r[0] = 1.35; b['t' + s].r[0] = -.1; b['a' + s].r[0] = -.72 + j * .1; b['e' + s].r[0] = -.75; b['a' + s].r[2] = g * .1; } b.body.r[0] = .08 + (m.sitV || 0) * .16 + j * .05; b.body.r[1] = b.body.r[2] = 0; b.body.p[1] = 0; b.lL.p[1] = b.lL.b[1]; b.lR.p[1] = b.lR.b[1]; b.head.r[0] = -b.body.r[0] * .7; }
+    if (!m.sit) { /* 윗몸은 발밑이 아니라 골반을 축으로 기운다 */ const x = b.body.r[0], z = b.body.r[2]; b.body.p[2] = -.9 * Math.sin(x); b.body.p[1] += .9 * (1 - Math.cos(x)); b.body.p[0] += .9 * Math.sin(z); }
+    if (m.sit) { b.body.p[2] = 0; const j = m.sitB || 0; for (const s of ['L', 'R']) { const g = s === 'L' ? -1 : 1; b['l' + s].r[0] = -1.15; b['l' + s].r[2] = g * .6; b['k' + s].r[0] = 1.35; b['t' + s].r[0] = -.1; b['a' + s].r[0] = -.72 + j * .1; b['e' + s].r[0] = -.75; b['a' + s].r[2] = g * .1; b['f' + (s === 'L' ? 0 : 1)].r[0] = -.95; b['f' + (s === 'L' ? 2 : 3)].r[0] = .3; } if (b.wp && m.wr) b.wp.r[0] = m.wr[0]; b.body.p[0] = 0; b.lL.p[2] = b.lR.p[2] = 0; b.lL.p[0] = b.lL.b[0]; b.lR.p[0] = b.lR.b[0]; b.body.r[0] = .08 + (m.sitV || 0) * .16 + j * .05; b.body.r[1] = b.body.r[2] = 0; b.body.p[1] = 0; b.lL.p[1] = b.lL.b[1]; b.lR.p[1] = b.lR.b[1]; b.head.r[0] = -b.body.r[0] * .7; }
   } else {
     const G = m.legs, h = m.hy, p = stride(m, dt, h), w = m.wk, rn = m.rn, s1 = Math.sin(p * TAU), c2 = Math.cos(p * TAU * 2), quad = m.kind === 'quad';
     if (m.kind === 'flyer') { const gl = smooth(.55, .8, Math.sin(t * .8)) * (1 - A), f = Math.sin(t * 6.2) * (1 - gl * .8), g = Math.sin(t * 6.2 - 1) * (1 - gl * .8); b.wL.r[2] = -f * .52 - .1; b.wR.r[2] = f * .52 + .1; b.tL.r[2] = -g * .5 + .12; b.tR.r[2] = g * .5 - .12; b.body.p[1] = .75 - f * .09 + Math.sin(t * 1.1) * .06; b.body.r[0] = w * .14 - A * .2; b.bL.r[0] = b.bR.r[0] = 1 + br * .05; m.o.ph = t * 2; m.o.amp = .05; }
     else {
-      const bob = -h * (w * lerp(.015, .05, rn) + .008) - c2 * h * w * lerp(quad ? .008 : .018, .035, rn) + br * h * .006 * (1 - w); b.body.p[1] = bob; b.body.r[0] = (quad ? c2 * .012 * w * (1 + rn * 2) : w * lerp(.0, .07, rn) + c2 * .01 * w) - A * .14; b.body.r[2] = s1 * .028 * w * (1 - rn * .4); b.body.r[1] = s1 * .035 * w; m.o.ph = p * TAU * (1) + t * .7 * (1 - w); m.o.amp = lerp(.085, .13, w);
+      const bob = -h * (w * lerp(.015, .05, rn) + .008) + (quad ? -c2 * lerp(.008, .035, rn) : Math.cos((p - m.D / 2) * TAU * 2) * lerp(.018, -.032, rn)) * h * w + br * h * .006 * (1 - w); b.body.p[1] = bob; b.body.r[0] = (quad ? c2 * .012 * w * (1 + rn * 2) : w * lerp(.0, .07, rn) + c2 * .01 * w) - A * .14; b.body.r[2] = s1 * .028 * w * (1 - rn * .4); b.body.r[1] = s1 * .035 * w; m.o.ph = p * TAU * (1) + t * .7 * (1 - w); m.o.amp = lerp(.085, .13, w);
       for (const g of G) { const ph = quad ? p + lerp(g.w, g.r, rn) : p + g.w, f = footAt(ph, m, h), st = (quad ? 0 : (g.w ? -.05 : .06) * h * (1 - w)) + (a && !quad ? (g.w ? -.15 : .18) * h * A : 0); solveLeg(b[g.n], b[g.n + 'k'], b[g.n + 'f'], g.y + bob - Math.sin(b.body.r[0]) * g.z, f[0] + st, f[1], g.a, g.b, g.c, g.rest + f[2] * (quad ? .55 : 1), g.s, g.rest); b[g.n].r[0] -= b.body.r[0]; b[g.n].r[2] = -b.body.r[2]; }
       if (b.aL) { b.aL.r[0] = br * .06 - .1 - s1 * .16 * w - A * .5; b.aR.r[0] = -br * .06 - .1 + s1 * .16 * w - A * .5; }
     }
@@ -242,14 +264,14 @@ const fur = (g, p, n, l, w, col, down = [0, -1, 0]) => { const S = vnorm(vcross(
 /** 같은 모형을 정밀·간단 두 벌로 만들어 거리에 따라 바꿔 쓴다 */
 function lodBuild(fn) { const a = fn(), old = Geo.q; Geo.q = .5; let b; try { b = fn(); } finally { Geo.q = old; } const go = (x, y) => { x.lo = y.mesh; x.kids.forEach((k, i) => go(k, y.kids[i])); }; go(a, b); return a; }
 function humanBuild(L, wp, tier, sk) {
-  const W = L.w || 1, f = !!L.f, B = new Geo(), X = new Geo(), sd = mix(sk, '#4a1f14', .35), cl = mute(L.cloth, .7, .72), cd = mix(cl, '#0f0c0a', .4), fu = mute(L.fur, .8, .6), tr = mute(L.trim, .9, .8), lea = C('#4f3422'), hr = mute(L.hair, .85, .8), hd = mix(hr, '#000000', .45), CL = LAY.cloth, SM = LAY.smooth;
+  const W = L.w || 1, f = !!L.f, B = new Geo(), X = new Geo(), FL = [0, 1, 2, 3].map(() => new Geo()), sd = mix(sk, '#4a1f14', .35), cl = mute(L.cloth, .7, .72), cd = mix(cl, '#0f0c0a', .4), fu = mute(L.fur, .8, .6), tr = mute(L.trim, .9, .8), lea = C('#4f3422'), hr = mute(L.hair, .85, .8), hd = mix(hr, '#000000', .45), CL = LAY.cloth, SM = LAY.smooth;
   /* 몸: 피부는 매끈하게, 옷은 천 질감으로 */
   B.loft([[0, 1.36, -.002, .115 * W, .075 * W], [0, 1.41, -.008, .068, .058], [0, 1.445, -.004, f ? .041 : .051, f ? .043 : .051], [0, 1.5, .002, f ? .036 : .045, f ? .039 : .048]], 14, sk, 4); const ch = f ? 1 : 0;
   B.mat(CL, () => {
     B.loft([[0, .84, 0, (.15 + ch * .012) * W, .112 * W], [0, .95, 0, (.142 + ch * .004) * W, .102 * W], [0, 1.06, .004, (.137 - ch * .02) * W, .094 * W], [0, 1.2, .01, (.172 - ch * .012) * W, (.112 + ch * .012) * W], [0, 1.31, .004, (.186 - ch * .014) * W, .11 * W], [0, 1.385, -.004, .13 * W, .085 * W], [0, 1.41, -.006, .085 * W, .07 * W]], 22, (t, a, p) => { return Math.abs(p[0]) < .03 && a > 0 && p[1] > .98 ? mix(cd, '#000000', .25) : p[1] < 1.02 ? mix(cl, cd, .5) : cl; }, 5);
     if (f) for (const s of [-1, 1]) B.ball([s * .062 * W, 1.225, .072], [.062 * W, .062, .05], cl, 14); else for (const s of [-1, 1]) B.ball([s * .07 * W, 1.265, .062], [.082 * W, .06, .058], cl, 14);
     for (const s of [-1, 1]) B.loft([[s * .062, 1.4, .05, .017, .01], [s * .085 * W, 1.27, .124 * W, .021, .009], [s * .078 * W, 1.12, .11 * W, .019, .008], [s * .1 * W, .97, .1 * W, .016, .008]], 8, t => (t * 9 | 0) % 2 ? mix(cd, tr, .25) : cd, 6); for (let i = 0; i < 5; i++) B.cyl([-.022, 1.2 - i * .045, .121 * W - i * .003], [.022, 1.18 - i * .045, .121 * W - i * .003], .0035, .0035, '#d8caa4', 5);
-    for (let k = 0; k < 2; k++) for (let i = 0; i < 11; i++) { const a = (i + k * .5) / 11 * TAU, c = Math.cos(a), d = Math.sin(a), l = (k ? .2 : .29) + (i % 2) * .03 + (d < -.3 ? .05 : 0); B.at(c * (.146 + k * .008 + ch * .01) * W, .93, d * (.108 + k * .008) * W, -a + PI / 2, 1, g => g.loft([[0, .03, 0, .05 * W, .012], [0, -l * .5, .03, .058 * W, .011], [0, -l * .92, .045, .046 * W, .009], [0, -l, .048, .02, .004]], 8, t => t > .86 ? tr : k ? mix(cl, lea, .35) : i % 2 ? cl : cd, 3)); }
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 11; i++) { const a = (i + k * .5) / 11 * TAU, c = Math.cos(a), d = Math.sin(a), l = (k ? .2 : .29) + (i % 2) * .03 + (d < -.3 ? .05 : 0); (Math.abs(d) > .2 ? FL[(d > 0 ? 0 : 2) + (c > 0 ? 1 : 0)].mat(CL, q => q) : B).at(c * (.146 + k * .008 + ch * .01) * W, Math.abs(d) > .2 ? 0 : .93, d * (.108 + k * .008) * W, -a + PI / 2, 1, g => g.loft([[0, .03, 0, .05 * W, .012], [0, -l * .5, .03, .058 * W, .011], [0, -l * .92, .045, .046 * W, .009], [0, -l, .048, .02, .004]], 8, t => t > .86 ? tr : k ? mix(cl, lea, .35) : i % 2 ? cl : cd, 3)); }
     B.loft([[0, .905, 0, (.162 + ch * .008) * W, .121 * W], [0, .96, 0, (.154 + ch * .004) * W, .115 * W]], 20, lea, 1); B.loft([[-.16 * W, 1.36, .02, .018, .008], [-.05, 1.2, .122 * W, .02, .008], [.09, 1.02, .112 * W, .02, .008], [.155 * W, .93, .02, .018, .008]], 6, lea, 3, [.5, .5, 0]); B.ball([.135 * W, .87, .07], [.042, .055, .034], mix(lea, '#8a5a34', .4), 9); B.cyl([.135 * W, .905, .1], [.135 * W, .89, .107], .012, .01, tr, 6);
   });
   B.mat(SM, () => { B.ball([0, .932, .121 * W], [.036, .03, .012], tr, 12); B.ball([0, .932, .131 * W], [.016, .014, .006], '#e8dcc0', 8); for (let i = 0; i < 7; i++) { const a = (i - 3) * .26; horn(B, [Math.sin(a) * .095, 1.372 - Math.cos(a) * .035, .072 + Math.cos(a) * .022], [Math.sin(a) * .2, -1, .25], .03 + (i === 3 ? .016 : 0), .0075, i === 3 ? tr : '#e2d6b6'); } });
@@ -269,7 +291,7 @@ for (let k = 0; k < 3; k++) for (let i = 0; i < 22; i++) { const a = (i + k * .5
   const foot = () => { const g = new Geo(); g.mat(CL, () => { g.loft([[0, .015, -.012, .034, .036], [0, -.02, -.028, .036, .034]], 12, lea, 2); g.loft([[0, -.028, -.058, .026, .024], [0, -.026, -.01, .038, .04], [0, -.036, .06, .042, .03], [0, -.046, .115, .036, .02], [0, -.05, .142, .014, .01]], 14, mix(lea, '#120c08', .25), 4); g.loft([[0, -.062, -.062, .03, .006], [0, -.062, .05, .046, .006], [0, -.062, .14, .02, .006]], 10, '#1c1410', 2); }); return g; };
   const w = wp && wp !== 'bow' ? [Object.assign(node('wp', weaponGeo(wp, tier), [0, -.292, .012]), { r: { club: [-.5, 0, 0], sword: [-.55, 0, 0], axe: [-.5, 0, 0], twin: [-.5, 0, 0], boomerang: [-.2, 0, .3], spear: [-1.25, 0, 0], staff: [-1.38, 0, 0], flute: [-.35, 0, 0], sling: [-.4, 0, 0] }[wp] })] : [], w2 = wp === 'bow' || wp === 'twin' ? [Object.assign(node('wp2', weaponGeo(wp, tier), [0, -.292, .012]), { r: wp === 'bow' ? [-1.45, 0, 0] : [-.5, 0, 0] })] : [];
   const arm = s => node(s < 0 ? 'aL' : 'aR', up(s), [s * .192 * W, 1.365, 0], [node(s < 0 ? 'eL' : 'eR', fore(s), [s * .012, -.27, 0], s > 0 ? w : w2)]), leg = s => node(s < 0 ? 'lL' : 'lR', thigh(), [s * .082 * W, .86, 0], [node(s < 0 ? 'kL' : 'kR', shin(), [0, -.4, .002], [node(s < 0 ? 'tL' : 'tR', foot(), [0, -.395, 0])])]);
-  return node('root', null, [0, 0, 0], [node('body', B, [0, 0, 0], [node('head', X, [0, 1.462, .006], [node('face', headGeo(L, sk), [0, 0, 0], [], false, 6), node('hair', hairGeo(L, hr, hd), [0, 0, 0], [], false, 7)]), arm(-1), arm(1)]), leg(-1), leg(1)]);
+  return node('root', null, [0, 0, 0], [node('body', B, [0, 0, 0], [node('head', X, [0, 1.462, .006], [node('face', headGeo(L, sk), [0, 0, 0], [], false, 6), node('hair', hairGeo(L, hr, hd), [0, 0, 0], [], false, 7)]), arm(-1), arm(1), ...FL.map((g, i) => node('f' + i, g, [0, .93, 0]))]), leg(-1), leg(1)]);
 }
 const hs2 = L => L.hs === 'spiky' || L.hs === 'short' || L.band;
 /* 무기: 종류 10가지 × 재료 5단계. 단계가 오르면 날의 색과 빛이 달라진다 */
@@ -290,7 +312,7 @@ function weaponGeo(w, tier = 0) {
   if (w === 'sling') { shaft(-.1, .16, .016, .018); wrap(-.08, .08, .021); g.mat('bark', () => { for (const s of [-1, 1]) g.loft([[0, 0, .14, .017, .017], [s * .05, 0, .23, .015, .015], [s * .085, 0, .34, .012, .012]], 8, wood, 3); }); g.mat(SM, () => { for (const s of [-1, 1]) { g.loft([[s * .085, 0, .32, .0155, .0155], [s * .087, 0, .345, .0155, .0155]], 9, ed, 1); g.cyl([s * .085, 0, .335], [0, -.03, .1], .004, .004, '#c9b48a', 5); } g.ball([0, -.035, .09], [.026, .022, .026], md, 9, em || SM); }); }
   return g;
 }
-function newHuman(L, wp, tier = 0) { const t = humanTemplate(L, wp, tier), m = spawnModel(t); m.kind = 'human'; m.by.head.s = [1.13, 1.13, 1.13]; m.size = 1; m.h = 1.78; m.atk = 0; m.hit = 0; m.wp = wp; m.o.ft = t.ft; m.nb = rand(1, 4); return m; }
+function newHuman(L, wp, tier = 0) { const t = humanTemplate(L, wp, tier), m = spawnModel(t); m.kind = 'human'; m.by.head.s = [1.13, 1.13, 1.13]; m.size = 1; m.h = 1.78; m.atk = 0; m.hit = 0; m.wp = wp; m.cp = !!L.cape; m.o.ft = t.ft; m.nb = rand(1, 4); return m; }
 
 /* ---- 자연물 ---- */
 const Prop = {
@@ -323,14 +345,14 @@ Prop.barrel = (g, r) => { g.mat('bark', () => g.loft([[0, -.02, 0, .24, .24], [0
 Prop.crate = (g, r) => { g.mat('bark', () => { g.box([0, .26, 0], [.52, .52, .52], '#7a5a3a'); for (const x of [-.24, .24]) for (const z of [-.24, .24]) g.box([x, .26, z], [.07, .56, .07], '#5a4028'); }); };
 Prop.banner = (g, r, c) => { g.mat('bark', () => g.cyl([0, -.1, 0], [0, 3.1, 0], .05, .035, '#5a4230', 7)); g.mat('bark', () => g.cyl([-.05, 2.9, 0], [.75, 2.9, 0], .025, .02, '#5a4230', 5)); const col = mute(c, .8, .8); for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) { const x0 = .1 + k * .2, y = 2.86 - i * .24, z = q => Math.sin(q * 2.2 + k) * .03 * q; const tip = i === 5 ? .12 : 0; g.quad([x0, y - .24 + tip * (k === 1 ? -1 : 1), z(i + 1)], [x0 + .2, y - .24 + tip * (k === 1 ? -1 : 1), z(i + 1)], [x0 + .2, y, z(i)], [x0, y, z(i)], i === 1 || i === 4 ? '#d8c79a' : col, .12 + i * .1); } g.mat('smooth', () => horn(g, [0, 3.08, 0], [0, 1, 0], .22, .05, '#e2d6b6')); };
 
-/* ---- 올빼미 마을 건물 ---- */
+/* ---- 우르하라 건물 ---- */
 const Build = {
-  /** 마을의 상징: 올빼미 얼굴을 한 거대한 나무 */
+  /** 우르하라의 상징 달지기나무: 늙은 새의 얼굴을 한 거대한 나무 */
   owlTree(g, r) {
     g.k = LAY.bark; const bark = (t, a, p) => { const an = Math.atan2(p[0], p[2]), n = noise(an * 9 + Math.sin(p[1]) * .8, p[1] * .8); return mix('#2c2019', '#6f5644', clamp(n * 1.3 - .1, 0, 1)); };
     g.loft([[0, -.6, 0, 4.4, 4.2], [0, .8, 0, 3, 2.8], [0, 3.2, 0, 2.45, 2.25], [0, 6.2, 0, 2.6, 2.35], [0, 8.6, 0, 2.2, 2.05], [0, 10.4, 0, 1.2, 1.2], [0, 12, 0, .3, .3]], 30, bark, 6);
     for (let i = 0; i < 13; i++) { const t = i / 13 * TAU + .3; if (Math.abs(angDiff(t, PI / 2)) < .36) continue; const l = 4.6 + (i % 3) * .9; g.loft([[Math.cos(t) * 2.1, 2 + (i % 2) * .6, Math.sin(t) * 2.1, .5, .75], [Math.cos(t) * 3.4, .6, Math.sin(t) * 3.4, .42, .5], [Math.cos(t + .16) * l, .02, Math.sin(t + .16) * l, .26, .24], [Math.cos(t + .3) * (l + 1.5), -.35, Math.sin(t + .3) * (l + 1.5), .08, .08]], 8, bark, 4, [-Math.sin(t), 0, Math.cos(t)]); }
-    /* 세월에 닳은 올빼미 얼굴: 깊은 눈구멍 속에서 호박빛이 새어 나온다 */
+    /* 세월에 닳은 달지기 얼굴: 깊은 눈구멍 속에서 호박빛이 새어 나온다 */
     for (const s of [-1, 1]) {
       g.at(s * .95, 7.15, 1.92, s * .3, 1, q => { q.ball([0, 0, .02], [.95, .92, .3], (n) => mix('#4d3a2c', '#7a6049', Math.sin(Math.atan2(n[1], n[0]) * 14) > 0 ? .7 : .2), 24); q.ball([0, -.05, .2], [.6, .5, .2], '#120c08', 16); q.ball([0, -.08, .3], [.4, .3, .13], '#ffa22e', 14, -.95); q.ball([0, -.08, .4], [.1, .23, .06], '#1a0d04', 8); });
       g.loft([[s * .18, 7.25, 2.62, .16, .12], [s * .95, 7.72, 2.62, .34, .26], [s * 1.85, 8.35, 1.75, .3, .24], [s * 2.6, 9.3, .9, .05, .05]], 9, bark, 5);
