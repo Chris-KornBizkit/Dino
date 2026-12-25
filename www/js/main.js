@@ -4,15 +4,15 @@ const KEY = 'moonfeather.save.v1';
 const Input = { x: 0, y: 0, keys: new Set(), stick: null, cam: null, pts: new Map(), pinch: 0 };
 const Game = {
   st: 'title', p: null, wild: [], yaw: 0, pitch: .3, dist: 6.6, route: null, ride: false, cam: { eye: [0, 6, 12], at: [0, 1, 0], fov: .9, shift: 0, sh: 24 }, safe: 0, busy: false, t: 0, sel: 0,
-  fresh(hero, name) { return { v: 1, hero, name, lv: 1, exp: 0, hp: 999, pts: { atk: 0, def: 0, spd: 0, hp: 0 }, free: 0, gold: 60, bank: 0, eq: { w: null, a: null, c: null }, gear: [], bag: { berry: 3, reed: 2 }, team: [], ranch: [], dex: {}, quest: 0, stats: { win: 0, tame: 0, talk: 0 }, lords: [0, 0, 0], meet: 0, opt: { sound: true, music: true, auto: false, fast: false, easy: false, notime: false, low: false }, zone: 'village', pos: [0, 24, PI] }; },
+  fresh(hero, name) { return { v: 1, hero, name, lv: 1, exp: 0, hp: 999, pts: { atk: 0, def: 0, spd: 0, hp: 0 }, free: 0, gold: 60, bank: 0, eq: { w: null, a: null, c: null }, gear: [], bag: { berry: 3, reed: 2 }, team: [], ranch: [], dex: {}, quest: 0, stats: { win: 0, tame: 0, talk: 0 }, lords: [0, 0, 0], ended: false, meet: 0, opt: { sound: true, music: true, auto: false, fast: false, easy: false, notime: false, low: false }, zone: 'village', pos: [0, 24, PI] }; },
   /** 외부에서 들어온 저장 데이터를 허용된 값만 골라 다시 만든다 */
   sanitize(o) {
     try {
       const N = (v, a, b, d = a) => Number.isFinite(+v) ? clamp(+v, a, b) : d, I = (...a) => Math.round(N(...a)), p = this.fresh(I(o.hero, 0, 4), String(o.name || '달아이').slice(0, 8));
       p.lv = I(o.lv, 1, MAXLV); p.exp = I(o.exp, 0, 1e7); for (const k in p.pts) p.pts[k] = I(o.pts?.[k], 0, 200); p.free = I(o.free, 0, 200); p.gold = I(o.gold, 0, 1e9); p.bank = I(o.bank, 0, 1e9);
-      for (const k in p.eq) if (Object.hasOwn(GEAR, o.eq?.[k] ?? '') && GEAR[o.eq[k]].t === k) p.eq[k] = o.eq[k]; p.gear = (o.gear || []).filter(g => Object.hasOwn(GEAR, g)).slice(0, 60); p.bag = {}; for (const k in ITEMS) p.bag[k] = I(o.bag?.[k], 0, 9999, 0);
+      for (const k in p.eq) if (Object.hasOwn(GEAR, o.eq?.[k] ?? '') && GEAR[o.eq[k]].t === k) p.eq[k] = o.eq[k]; p.gear = (o.gear || []).filter(g => Object.hasOwn(GEAR, g)).slice(0, GEAR_MAX); p.bag = {}; for (const k in ITEMS) p.bag[k] = I(o.bag?.[k], 0, 9999, 0);
       const D = d => { const x = { u: String(d.u).replace(/\W/g, '').slice(0, 24) || 'd' + Math.random().toString(36).slice(2), sp: I(d.sp, 0, SP.length - 1), lv: I(d.lv, 1, MAXLV), exp: I(d.exp, 0, 1e7), nick: String(d.nick || '').slice(0, 8), g: [0, 1, 2, 3].map(i => N(d.g?.[i], i === 3 ? 9.5 : .2, i === 3 ? 12 : 3.4)) }; x.hp = I(d.hp, 0, dinoStat(x).hp); if (d.rest) x.rest = true; return x; }; p.meet = I(o.meet, 0, 2, 0);
-      p.team = (o.team || []).slice(0, 5).map(D); p.ranch = (o.ranch || []).slice(0, 60).map(D); for (const s of SP) { const v = I(o.dex?.[s.id], 0, 2, 0); if (v) p.dex[s.id] = v; } p.quest = I(o.quest, 0, QUESTS.length); for (const k in p.stats) p.stats[k] = I(o.stats?.[k], 0, 1e7, 0); p.lords = [0, 1, 2].map(i => o.lords?.[i] ? 1 : 0); for (const k in p.opt) p.opt[k] = typeof o.opt?.[k] === 'boolean' ? o.opt[k] : p.opt[k];
+      p.team = (o.team || []).slice(0, 5).map(D); p.ranch = (o.ranch || []).slice(0, RANCH_MAX + 3).map(D); p.ended = o.ended === true; for (const s of SP) { const v = I(o.dex?.[s.id], 0, 2, 0); if (v) p.dex[s.id] = v; } p.quest = I(o.quest, 0, QUESTS.length); for (const k in p.stats) p.stats[k] = I(o.stats?.[k], 0, 1e7, 0); p.lords = [0, 1, 2].map(i => o.lords?.[i] ? 1 : 0); for (const k in p.opt) p.opt[k] = typeof o.opt?.[k] === 'boolean' ? o.opt[k] : p.opt[k];
       p.zone = Object.hasOwn(ZONES, o.zone) ? o.zone : 'village'; p.pos = [N(o.pos?.[0], -70, 70, 0), N(o.pos?.[1], -70, 70, 24), N(o.pos?.[2], -9, 9, 0)]; p.hp = I(o.hp, 1, heroStat(p).hp); return p;
     } catch (e) { console.warn('[save] 손상된 데이터', e); return null; }
   },
@@ -51,12 +51,15 @@ const Game = {
     UI.hideTags(); UI.show('#talk', false); Battle.begin(foes, w.lord || null);
   },
   afterBattle(res, log) {
-    this.wild = this.wild.filter(w => w !== this.fw || (res !== 'win' && w.lord)); this.fw = null; this.safe = 3; Snd.mood = World.id; this.pet = null; this.checkQuest();
-    if (res === 'lose') { this.healAll(); UI.hud(); this.go('village', [9, 17, .6]); return; } if (log.lord) UI.talk('달조각', `${log.lord}의 눈에서 차가운 빛이 빠져나와 맑은 조각이 되었다. 기억을 되찾은 공룡이 당신 곁으로 다가온다.`); UI.hud(); this.save();
+    this.wild = this.wild.filter(w => w !== this.fw || (res !== 'win' && w.lord)); this.fw = null; this.safe = 3; Snd.mood = World.id; this.pet = null; this.checkQuest(!!log.lord);
+    if (res === 'lose') { this.healAll(); UI.hud(); this.go('village', [9, 17, .6]); return; } if (log.lord) UI.talk('달조각', `${log.lord}의 눈에서 차가운 빛이 빠져나와 맑은 조각이 되었다. 기억을 되찾은 공룡이 당신 곁으로 다가온다.`, () => this.ending()); UI.hud(); this.save();
   },
   healAll() { const p = this.p; p.hp = heroStat(p).hp; for (const d of p.team) d.hp = dinoStat(d).hp; },
   qProg() { const p = this.p, q = QUESTS[p.quest]; if (!q) return 0; const k = q.k; if (k === 'mount') return SP.filter(s => s.z === 'mount' && p.dex[s.id]).length; if (k === 'kinds') return Object.values(p.dex).filter(v => v === 2).length; if (k.startsWith('lord')) return p.lords[+k[4]]; return p.stats[k]; },
-  checkQuest() { const p = this.p; let q; while ((q = QUESTS[p.quest]) && this.qProg() >= q.n) { p.quest++; const t = []; for (const k in q.r) { if (k === 'gold') { p.gold += q.r[k]; t.push(`조개 ${num(q.r[k])}`); } else { p.bag[k] = (p.bag[k] || 0) + q.r[k]; t.push(`${ITEMS[k].n} ${q.r[k]}`); } } UI.toast(`임무 완료: ${q.t}`); UI.toast('보상 ' + t.join(', ')); Snd.play('up'); } if (p.quest >= QUESTS.length && !p.ended) { p.ended = true; UI.talk('올빼미나무', '세 조각이 하늘로 돌아가 다시 둥근 달이 되었다. 사람과 공룡이 같은 꿈을 꾸던 밤이, 마을에 돌아왔다.'); } },
+  /** later: 다른 대사가 먼저 나올 때는 엔딩을 그 뒤로 미룬다 */
+  checkQuest(later) { const p = this.p; let q; while ((q = QUESTS[p.quest]) && this.qProg() >= q.n) { p.quest++; const t = []; for (const k in q.r) { if (k === 'gold') { p.gold += q.r[k]; t.push(`조개 ${num(q.r[k])}`); } else { p.bag[k] = (p.bag[k] || 0) + q.r[k]; t.push(`${ITEMS[k].n} ${q.r[k]}`); } } UI.toast(`임무 완료: ${q.t}`); UI.toast('보상 ' + t.join(', ')); Snd.play('up'); } if (!later) this.ending(); },
+  /** 모든 임무를 마치면 엔딩을 한 번만 보여준다 */
+  ending() { const p = this.p; if (p.quest < QUESTS.length || p.ended) return; p.ended = true; UI.talk('올빼미나무', '세 조각이 하늘로 돌아가 다시 둥근 달이 되었다. 사람과 공룡이 같은 꿈을 꾸던 밤이, 마을에 돌아왔다.'); this.save(); },
   /** 임무 목적지로 자동 이동. 다른 지역이면 출구부터 찾아간다 */
   goQuest() {
     const q = QUESTS[this.p.quest]; this.guide = false; if (!q || this.st !== 'play' || Battle.on) return; const z = World.id, k = q.k; if (k === 'talk') { if (z === 'village') return this.walkTo(CHIEF.x, CHIEF.z, { npc: 'chief' }); return this.toZone('village'); }

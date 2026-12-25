@@ -32,7 +32,20 @@ const T = {
     for (const k of ['hero', 'name', 'lv', 'exp', 'hp', 'pts', 'free', 'gold', 'bank', 'eq', 'gear', 'team', 'ranch', 'dex', 'quest', 'stats', 'lords', 'zone', 'pos']) ok(JSON.stringify(sort(r.s[k])) === JSON.stringify(sort(fx.save[k])), '저장 항목 ' + k);
     for (const k in fx.save.bag) ok(r.s.bag[k] === fx.save.bag[k], '가방 ' + k);
     ok(JSON.stringify(r.hero) === JSON.stringify(fx.hero), '주인공 능력치'); ok(JSON.stringify(r.team) === JSON.stringify(fx.team), '공룡 능력치'); ok(JSON.stringify(r.again) === JSON.stringify(r.s), '다시 저장해도 같음');
-    await g.p.click('#cont'); await g.step(10); const c = await g.p.evaluate(() => { const c = Game.export(); return [Game.import(c)?.lv, Game.import('MF1.zzz'), World.id]; }); ok(c[0] === 10 && c[1] === null, '저장 코드 내보내기·불러오기'); ok(c[2] === 'field', '저장한 지역에서 이어하기'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+    await g.p.click('#cont'); await g.step(10); const c = await g.p.evaluate(() => { const c = Game.export(); return [Game.import(c)?.lv, Game.import('MF1.zzz'), World.id]; }); ok(c[0] === 10 && c[1] === null, '저장 코드 내보내기·불러오기'); ok(c[2] === 'field', '저장한 지역에서 이어하기');
+    /* 많이 모은 공룡과 엔딩을 본 표시가 불러올 때 사라지지 않는지 */
+    const k = await g.p.evaluate(() => { const s = JSON.parse(JSON.stringify(Game.p)); s.ranch = Array.from({ length: 150 }, (_, i) => makeDino(i % SP.length, 5)); s.ended = true; const r = Game.sanitize(JSON.parse(JSON.stringify(s))); return [r.ranch.length, r.ended]; }); ok(k[0] === 150, '우리의 공룡 150마리 유지', `(${k[0]})`); ok(k[1] === true, '엔딩을 본 표시 유지');
+    /* 들판에서 산지 기록의 저장 코드를 불러온다. 화면이 가려지는 동안에도 게임은 계속 돈다 */
+    await g.p.evaluate(() => { const s = JSON.parse(JSON.stringify(Game.p)); s.zone = 'mount'; s.pos = ZONES.mount.spawn; UI.menu('set'); $('#code').value = 'MF1.' + btoa(unescape(encodeURIComponent(JSON.stringify(s)))); UI.acts.imp(); UI.acts.askY(); });
+    let run = true; try { await g.step(3); } catch (e) { run = false; } ok(run, '불러오는 동안 화면이 멈추지 않음'); await g.p.waitForFunction(() => !Game.busy); const z = await g.p.evaluate(() => World.id); ok(z === 'mount', '저장 코드의 지역에서 시작', `(${z})`);
+    /* 마지막 우두머리를 이기면 달조각 대사 다음에 엔딩이 한 번 나온다 */
+    const e = await g.p.evaluate(() => { Game.p.quest = QUESTS.length - 1; Game.p.lords = [1, 1, 1]; Game.p.ended = false; const say = () => $('#talk').hidden ? '' : $('#talkN').textContent, o = []; Game.afterBattle('win', { lord: '아크로칸토스' }); for (let i = 0; i < 3; i++) { o.push(say()); if (o[i]) UI.acts.talkOk(); } Game.p = Game.sanitize(JSON.parse(localStorage.getItem(KEY))); Game.afterBattle('win', {}); o.push(say()); return o.join('/'); }); ok(e === '달조각/올빼미나무//', '엔딩은 달조각 대사 다음에 한 번만', `(${e})`);
+    /* 여분 장비도 사라지지 않고, 가득 차면 돈을 내기 전에 막는다 */
+    const q = await g.p.evaluate(() => { const s = JSON.parse(JSON.stringify(Game.p)); s.gear = Array(150).fill('a1'); return Game.sanitize(s).gear.length; }); ok(q === 150, '여분 장비 150개 유지', `(${q})`);
+    const b = await g.p.evaluate(() => { const p = Game.p, o = []; UI.S = SHOPS[0]; p.eq.a = 'a1'; for (const n of [GEAR_MAX - 1, GEAR_MAX]) { p.gear = Array(n).fill('a1'); p.gold = 1000; UI.acts.buyg('a2'); o.push(p.gear.length - n, 1000 - p.gold); p.eq.a = 'a1'; } UI.close(); p.gear = []; return o.join('/'); }); ok(b === '1/350/0/0', '장비가 가득 차면 사지 않음', `(${b})`);
+    /* 우리가 가득 차면 길들일 수 없다 */
+    await g.p.evaluate(() => { const p = Game.p; p.opt.auto = false; p.team = Array.from({ length: 5 }, () => makeDino(0, 5)); p.ranch = Array.from({ length: RANCH_MAX }, () => makeDino(0, 5)); Game.healAll(); Game.startBattle({ sp: 0, lv: 2 }); Battle.units.forEach(u => { u.ct = u.hero ? 0 : 9999; }); }); ok(await g.until(() => !!UI.cmdDone) && await g.p.evaluate(() => $('#cmd [data-v=tame]').disabled), '우리가 가득 차면 피리 막힘');
+    ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
   },
   async play() {
     const g = await open(), { p, step, until } = g; await p.click('#newG'); await step(2); await p.click('[data-a=skip]'); await step(5); await p.click('[data-a=begin]'); await step(5); await p.click('#quest');
