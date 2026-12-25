@@ -11,7 +11,7 @@ const Game = {
       const N = (v, a, b, d = a) => Number.isFinite(+v) ? clamp(+v, a, b) : d, I = (...a) => Math.round(N(...a)), p = this.fresh(I(o.hero, 0, 5), String(o.name || '달아이').slice(0, 8));
       p.lv = I(o.lv, 1, MAXLV); p.exp = I(o.exp, 0, 1e7); for (const k in p.pts) p.pts[k] = I(o.pts?.[k], 0, 200); p.free = I(o.free, 0, 200); p.gold = I(o.gold, 0, 1e9); p.bank = I(o.bank, 0, 1e9);
       for (const k in p.eq) if (Object.hasOwn(GEAR, o.eq?.[k] ?? '') && GEAR[o.eq[k]].t === k) p.eq[k] = o.eq[k]; p.gear = (o.gear || []).filter(g => Object.hasOwn(GEAR, g)).slice(0, GEAR_MAX); p.bag = {}; for (const k in ITEMS) p.bag[k] = I(o.bag?.[k], 0, 9999, 0);
-      const D = d => { const x = { u: String(d.u).replace(/\W/g, '').slice(0, 24) || 'd' + Math.random().toString(36).slice(2), sp: I(d.sp, 0, SP.length - 1), lv: I(d.lv, 1, MAXLV), exp: I(d.exp, 0, 1e7), nick: String(d.nick || '').slice(0, 8), g: [0, 1, 2, 3].map(i => N(d.g?.[i], i === 3 ? 9.5 : .2, i === 3 ? 12 : 3.4)) }; if (SK(d.x, x.sp)) x.x = d.x; const aw = I(d.aw, 0, AWAKE.length, 0); if (aw) x.aw = aw; x.hp = I(d.hp, 0, dinoStat(x).hp); if (d.rest) x.rest = true; return x; }, SK = (k, sp) => typeof k === 'string' && /^[a-z]+$/.test(k) && Object.hasOwn(SKILLS, k) && !SP[sp].sk.includes(k); p.meet = I(o.meet, 0, 2, 0);
+      const U = new Set(), D = d => { let u = String(d.u).replace(/\W/g, '').slice(0, 24); while (!u || U.has(u)) u = 'd' + Math.random().toString(36).slice(2); U.add(u); /* 번호가 겹치면 하나를 골라도 둘이 함께 움직이므로 새로 매긴다 */ const x = { u, sp: I(d.sp, 0, SP.length - 1), lv: I(d.lv, 1, MAXLV), exp: I(d.exp, 0, 1e7), nick: String(d.nick || '').slice(0, 8), g: [0, 1, 2, 3].map(i => N(d.g?.[i], i === 3 ? 9.5 : .2, i === 3 ? 12 : 3.4)) }; if (SK(d.x, x.sp)) x.x = d.x; const aw = I(d.aw, 0, AWAKE.length, 0); if (aw) x.aw = aw; x.hp = I(d.hp, 0, dinoStat(x).hp); if (d.rest) x.rest = true; if (d.lk) x.lk = 1; return x; }, SK = (k, sp) => typeof k === 'string' && /^[a-z]+$/.test(k) && Object.hasOwn(SKILLS, k) && !SP[sp].sk.includes(k); p.meet = I(o.meet, 0, 2, 0);
       p.team = (o.team || []).slice(0, 5).map(D); p.ranch = (o.ranch || []).slice(0, RANCH_MAX + 3).map(D); p.eggs = (Array.isArray(o.eggs) ? o.eggs : []).slice(0, NEST.max).map(e => { const q = { sp: I(e?.sp, 0, SP.length - 1), g: [0, 1, 2, 3].map(i => N(e?.g?.[i], i === 3 ? 9.5 : .2, i === 3 ? 12 : 3.4)), w: N(e?.w, 0, NEST.need, NEST.need) }; if (SK(e?.x, q.sp)) q.x = e.x; return q; }); p.hard = I(o.hard, 0, 2, 1); p.ended = o.ended === true; p.fin = o.fin === true; p.gift = I(o.gift, 0, 1, 0); p.priest = I(o.priest, 0, 1, 0); p.rd = [...new Set(Array.isArray(o.rd) ? o.rd : [])].filter(id => Object.hasOwn(REQ, id)); for (const id in REQ) if (Object.hasOwn(o.req || {}, id) && !p.rd.includes(id)) p.req[id] = I(o.req[id], 0, REQ[id].g.k === 'find' ? 2 ** REQ[id].g.n - 1 : REQ[id].g.n); p.trk = Object.hasOwn(p.req, o.trk ?? '') ? o.trk : ''; for (const s of SP) { const v = I(o.dex?.[s.id], 0, 2, 0); if (v) p.dex[s.id] = v; } p.quest = I(o.quest, 0, QUESTS.length); for (const k in p.stats) p.stats[k] = I(o.stats?.[k], 0, 1e7, 0); p.lords = [0, 1, 2].map(i => o.lords?.[i] ? 1 : 0); for (const k in p.opt) p.opt[k] = typeof o.opt?.[k] === 'boolean' ? o.opt[k] : p.opt[k]; p.tips = Guide.seen(o, p);
       p.zone = Object.hasOwn(ZONES, o.zone) ? o.zone : 'village'; p.pos = [N(o.pos?.[0], -70, 70, 0), N(o.pos?.[1], -70, 70, 24), N(o.pos?.[2], -9, 9, 0)]; p.hp = I(o.hp, 1, heroStat(p).hp); return p;
     } catch (e) { console.warn('[save] 손상된 데이터', e); return null; }
@@ -26,7 +26,7 @@ const Game = {
   },
   wipe() { this.st = 'off'; try { localStorage.removeItem(KEY); } catch (e) { } },
   export() { this.save(); return 'MF1.' + btoa(unescape(encodeURIComponent(JSON.stringify(this.p)))); },
-  import(c) { try { c = c.trim(); if (!c.startsWith('MF1.') || c.length > 200000) return null; return this.sanitize(JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))))); } catch (e) { return null; } },
+  import(c) { try { c = c.trim(); if (!c.startsWith('MF1.') || c.length > 4e6) return null; return this.sanitize(JSON.parse(decodeURIComponent(escape(atob(c.slice(4)))))); } catch (e) { return null; } },
   applyOpt() { const o = this.p.opt; Snd.on = o.sound; Snd.music = o.music; R.post = !o.low; R.scale = o.low ? .7 : 1; Meter.show(); },
 
   /* ---- 시작 흐름 ---- */
@@ -41,7 +41,7 @@ const Game = {
   gift(p) {
     if (p.gift || !p.team.length) return false; const full = p.team.length >= 5; if (full && p.ranch.length >= RANCH_MAX) return false; /* 자리가 없으면 다음에 이어 할 때 다시 본다 */
     try { const s = localStorage.getItem(KEY); if (s && !localStorage.getItem(KEY + '.before17')) localStorage.setItem(KEY + '.before17', s); } catch (e) { }
-    if (full) p.ranch.push(p.team.pop()); p.team.unshift(makeDino(30, Math.max(...p.team.map(d => d.lv)))); p.dex[30] = 2; p.gift = 1; return full ? '메갈로사르가 찾아왔습니다. 맨 뒤 공룡은 우리에서 쉽니다' : '메갈로사르가 찾아와 맨 앞에 섰습니다';
+    if (full) p.ranch.push(p.team.pop()); p.team.unshift(makeDino(30, Math.max(...p.team.map(d => d.lv)))); p.dex[30] = 2; p.gift = 1; return full ? '메갈로사르가 찾아왔습니다. 맨 뒤 공룡은 공룡 가방에서 쉽니다' : '메갈로사르가 찾아와 맨 앞에 섰습니다';
   },
   resume() { this.p = this.saved; const g = this.gift(this.p); this.healAll(); UI.show('#title', false); this.applyOpt(); this.enter(this.p.zone, this.p.pos); if (g) { this.save(); UI.toast(g); } },
   enter(z, pos) {

@@ -1,4 +1,4 @@
-# 인수인계 (v0.20.0 기준, 2026-12-26)
+# 인수인계 (v0.21.0 기준, 2026-12-26)
 
 ## 1. PC에서 시작하기
 
@@ -67,6 +67,7 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 | `www/js/toontown.js` | 만화풍 우르하라 건물. `City`를 덮어쓴다. 살림집 모양은 `City.home` |
 | `www/js/room.js` | 건물 안 16곳. 문은 `World.village`에서 `Room.door`로 등록하고 방은 `Room.zone`과 `Room.build`가 만든다. 방은 `ZONES`에 넣지 않으며, 방에서 저장하면 마을의 문 앞으로 기록한다. 카메라 쪽 벽은 숨긴다(`chunk.w`) |
 | `www/js/story.js` | 이야기. 부탁은 `REQ`에 적고 진행은 저장 항목 `req`(하는 중), `rd`(끝냄), `trk`(따라가는 부탁)에 남는다. 부탁 번호와 `QUESTS`의 순서는 바꾸지 않고 뒤에만 더한다. 새 할 일 종류는 `Story.have`, `on`, `go`에 넣는다 |
+| `www/js/box.js` | 공룡 가방(저장은 `p.ranch`, 최대 `RANCH_MAX`), 데려오기·바꾸기, 여러 마리 놓아주기, 마을 우리에서 팔기(`SELL`). 공룡의 `lk`는 아끼는 표시 |
 | `www/js/nest.js` | 육성. 숫자는 `data.js`의 `NEST`, `AWAKE`, `DUST`. 저장 항목은 `eggs`와 공룡의 `x`(물려받은 기술), `aw`(각성 단계) |
 | `www/js/boss.js` | 우두머리 전투. 숫자는 `data.js`의 `LORDS`(우두머리), `FOE`(들판 공룡), `HARD`(난이도), `ECHO`(달그림자 레벨). 고치면 `npm run test:balance`로 승률을 다시 잰다 |
 | `www/js/guide.js` | 처음 안내(`GUIDE`, `Guide`)와 속도 표시(`Meter`). 안내를 더하려면 `GUIDE`에 한 줄 적고, 뜰 때를 `Guide.tick`(걸어 다닐 때), `cmd`(전투 명령), `sheet`(창) 중 한 곳에 넣는다. 본 안내는 저장 항목 `tips`에 남는다. 자동 시험은 `__noguide`로 안내를 끄고 돌고, `guide` 시험만 켠다 |
