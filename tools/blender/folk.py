@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-src, who = Path(sys.argv[1]), sys.argv[2]; d = np.load(src / 'low.npz', allow_pickle=True); b64 = lambda b: base64.b64encode(b).decode(); lo, hi = d['V'].min(0) - .001, d['V'].max(0) + .001
+src, who = Path(sys.argv[1]), sys.argv[2]; d = np.load(src / 'low.npz', allow_pickle=True); b64 = lambda b: base64.b64encode(b).decode(); BV = np.vstack([d['V'], d['l_V']]); lo, hi = BV.min(0) - .001, BV.max(0) + .001
 def part(p, off):
     V, N, W, li, uv = (d[p + k] for k in ('V', 'N', 'W', 'li', 'uv'))
     key, idx = np.unique(np.concatenate([li[:, None], np.round(uv * 65535).astype(int)], 1), axis=0, return_inverse=True); idx = idx.ravel(); v = key[:, 0]
