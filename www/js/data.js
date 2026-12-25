@@ -1,6 +1,6 @@
 'use strict';
 /* 게임 데이터와 계산식. 밸런스는 이 파일만 고치면 바뀐다 */
-const ELEM = { leaf: { n: '잎', c: '#4f9b3a', beats: 'rock' }, rock: { n: '돌', c: '#9a7850', beats: 'fire' }, fire: { n: '불', c: '#e2572b', beats: 'ice' }, ice: { n: '눈', c: '#3f97c9', beats: 'leaf' } };
+const ELEM = { leaf: { n: '잎', c: '#5dbb35', beats: 'rock' }, rock: { n: '돌', c: '#b9813f', beats: 'fire' }, fire: { n: '불', c: '#f0592b', beats: 'ice' }, ice: { n: '눈', c: '#3ba4ee', beats: 'leaf' } };
 const elemMul = (a, d) => ELEM[a].beats === d ? 1.3 : ELEM[d].beats === a ? .78 : 1;
 
 /* 기술: pw 위력 · cost 기운 · t(대상) one/all/self/ally/party */

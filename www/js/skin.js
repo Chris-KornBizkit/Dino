@@ -159,7 +159,7 @@ Skin.has = id => !!Skin.make[id] && (id !== 5 || HQ.on);
 /** 모든 종을 차례로 만든다. 한 번에 몇 밀리초씩만 일하고 화면에 자리를 내준다 */
 Skin.prepare = function () {
   const run = ++Skin.run, ids = Object.keys(Skin.make).map(Number).filter(Skin.has); Skin.tpl.clear(); Skin.ready = false; Skin.ms = 0; let id, g;
-  const go = () => { if (run !== Skin.run || !Skin.on) return; const t = performance.now(); Skin.due = t + 7; try { if (!g) { if (!ids.length) { Skin.ready = true; return; } g = Skin.build(id = ids.shift()); } const r = g.next(); if (r.done) { Skin.tpl.set(id, r.value); thumbs.delete(id); g = null; } } catch (e) { console.warn('새 몸을 만들지 못함', id, e); g = null; } const d = performance.now() - t; Skin.ms += d; Skin.slice = Math.max(Skin.slice, d); setTimeout(go, 4); }; setTimeout(go, 60);
+  const go = () => { if (run !== Skin.run || !Skin.on) return; const t = performance.now(); Skin.due = t + 7; try { if (!g) { if (!ids.length) { Skin.ready = true; return; } g = Skin.build(id = ids.shift()); } const r = g.next(); if (r.done) { Skin.tpl.set(id, r.value); thumbs.delete(id); thumbs.delete('b' + id); g = null; } } catch (e) { console.warn('새 몸을 만들지 못함', id, e); g = null; } const d = performance.now() - t; Skin.ms += d; Skin.slice = Math.max(Skin.slice, d); setTimeout(go, 4); }; setTimeout(go, 60);
 };
 /** 회전·이동·고른 배율만 있는 행렬의 역행렬 */
 Skin.inv = m => { const s = 1 / (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), o = M4.id(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 4 + j] = m[j * 4 + i] * s; for (let j = 0; j < 3; j++) o[12 + j] = -(o[j] * m[12] + o[4 + j] * m[13] + o[8 + j] * m[14]); return o; };
