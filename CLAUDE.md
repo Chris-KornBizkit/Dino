@@ -22,7 +22,7 @@
 4. **메모리.** 만든 GPU 메시는 `R.free`로 해제한다. 지역 이동 때 `World.dispose`가 정리한다.
 5. **성능.** 매 프레임 코드에서 객체·배열 생성을 줄이고, 먼 물체는 간단한 모형(`lo`)을 쓴다.
 6. `www/js/textures.js`와 `www/audio/*.js`는 자동 생성 파일이다. 직접 고치지 말고 `tools/`의 프로그램을 고쳐 다시 만든다. 용량이 크니 통째로 읽지 않는다.
-7. 새 js 파일을 추가하면 `www/index.html`과 `www/sw.js` 목록에 함께 넣는다. 배포할 때는 `sw.js`의 버전 숫자와 `package.json`의 버전을 올린다. `main`에 올리면 APK가 자동으로 배포된다.
+7. 새 js 파일을 추가하면 `www/index.html`과 `www/sw.js` 목록에 함께 넣는다. 배포할 때는 `sw.js`의 버전 숫자와 `package.json`의 버전을 올린다. `main`에 올리면 웹 주소(GitHub Pages)와 APK가 자동으로 배포된다. 웹은 검사를 기다리지 않으므로 올리기 전에 시험을 마친다.
 
 ## 코드 규칙
 

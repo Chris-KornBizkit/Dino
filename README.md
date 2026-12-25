@@ -1,4 +1,4 @@
-# 다이노 에이지 (v0.5.0)
+# 다이노 에이지 (v0.10.1)
 
 네 강이 만나는 도시 우르하라에서 시작하는 오리지널 3D 턴제 공룡 육성 RPG입니다. 외부 게임 엔진, 외부 그래픽, 외부 음원을 쓰지 않습니다. 음악도 직접 작곡하고 합성했습니다.
 
@@ -20,13 +20,19 @@ Node.js 20 이상에서 `npm run dev`를 실행하고 http://localhost:5173 을 
 | 대화 | 노란 버튼 | E, 스페이스 |
 | 메뉴 | 메뉴 버튼 | Esc |
 
+## 웹 주소
+
+https://chris-kornbizkit.github.io/Dino/
+
+`main`에 올리면 1~2분 뒤 저절로 바뀐다(GitHub Pages, Deploy from a branch → `main` / root). 첫 화면 `index.html`이 `www/`로 넘겨 준다. 검사를 기다리지 않고 바로 반영되므로 올리기 전에 `npm test`를 돌린다. 웹 기록은 앱 기록과 따로이며 설정의 저장 코드로 옮긴다.
+
 ## 안드로이드 앱(APK)
 
 APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk.yml`이 자동 검사 → 서명 → 배포 페이지(Releases) 등록까지 한다. PC에 안드로이드 도구를 설치할 필요가 없다.
 
 처음 한 번만 하는 일:
 
-1. GitHub에서 비공개 저장소를 만든다.
+1. GitHub에서 저장소를 만든다.
 2. `npm run key`로 서명 열쇠를 만든다. 저장소 밖 `moonfeather-key` 폴더에 생긴다. **다른 곳에도 꼭 복사해 둔다.** 잃어버리면 새 버전을 덮어 설치할 수 없다.
 3. 저장소 Settings → Secrets and variables → Actions에 `KEYSTORE_BASE64`와 `KEYSTORE_PASSWORD`를 넣는다. 값은 같은 이름의 txt 파일 내용이다.
 4. 코드를 올린다. 실패하면 Actions 화면에 이유가 나온다.

@@ -1,4 +1,4 @@
-# 인수인계 (v0.10.0 기준, 2026-12-25)
+# 인수인계 (v0.10.1 기준, 2026-12-25)
 
 ## 1. PC에서 시작하기
 
@@ -71,6 +71,7 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 
 ## 5. 배포
 
+- **웹 주소**: `main`에 올리면 https://chris-kornbizkit.github.io/Dino/ 가 1~2분 뒤 바뀐다. 루트의 `index.html`과 `.nojekyll`이 필요하다. 같은 주소(github.io)를 다른 게임과 나눠 쓰므로 저장 키와 캐시 이름은 `moonfeather`로 시작해야 한다
 - **단일 HTML**: `npm run build` → `dist/moonfeather.html`
 - **아티팩트**: `npm run build` → `dist/artifact/` 안의 파일을 위 주소에 새 버전으로 올린다. 같은 주소를 유지해야 기존 저장 기록이 이어진다.
 - **안드로이드**: `main`에 올리면 GitHub이 APK를 만들어 배포 페이지에 둔다. `README.md`의 "안드로이드 앱(APK)" 참고. 앱의 기록은 브라우저 기록과 따로이므로 저장 코드로 옮긴다.

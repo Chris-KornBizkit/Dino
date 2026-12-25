@@ -1,7 +1,14 @@
 'use strict';
-/* 파일을 고쳐 배포할 때마다 버전 숫자를 올린다 */
-const V = 'moonfeather-10';
+/* 인터넷이 되면 늘 새 파일을 받고, 끊기면 저장해 둔 파일로 연다. 그래서 올리면 다음에 열 때 바로 새 버전이 나온다.
+   버전 숫자는 파일 목록이 바뀌었을 때 올린다 */
+const V = 'moonfeather-11';
 const FILES = ['./', 'index.html', 'css/style.css', 'pwa.js', 'manifest.json', 'icons/icon-192.png', ...['engine', 'textures', 'data', 'models', 'city', 'world', 'audio', 'battle', 'icons', 'ui', 'hq', 'skin', 'trike', 'toon', 'toonman', 'toonworld', 'toonprop', 'toontown', 'room', 'shell', 'main'].map(n => `js/${n}.js`), ...['sfx', 'title', 'village', 'field', 'mount', 'snow', 'b_field', 'b_mount', 'b_snow', 'l_field', 'l_mount', 'l_snow'].map(n => `audio/${n}.js`)];
-self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', e => { if (e.request.method === 'GET' && new URL(e.request.url).origin === location.origin) e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))); });
+const fresh = r => fetch(r, { cache: 'no-cache' });
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
+/* 같은 주소(github.io)를 쓰는 다른 게임의 캐시는 건드리지 않는다 */
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('moonfeather-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const q = e.request; if (q.method !== 'GET' || new URL(q.url).origin !== location.origin) return;
+  /* 바뀐 것이 없으면 서버가 내용 없이 답하므로 다시 받는 양은 적다 */
+  e.respondWith(fresh(q.mode === 'navigate' ? q.url : q).then(r => { if (r.ok && r.status === 200) { const c = r.clone(); e.waitUntil(caches.open(V).then(o => o.put(q, c)).catch(() => { })); } return r; }).catch(() => caches.open(V).then(o => o.match(q, { ignoreSearch: true })).then(r => r || Response.error())));
+});
