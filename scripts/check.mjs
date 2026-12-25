@@ -14,6 +14,6 @@ for (const f of [...readdirSync(path.join(W, 'js')).map(f => 'js/' + f), 'sw.js'
   if (r.status) fail('문법 오류', f, '\n' + r.stderr);
 }
 const html = rd('index.html'), sw = rd('sw.js');
-for (const [, u] of html.matchAll(/(?:src|href)="((?!https?:)[^"#]+)"/g)) if (!existsSync(path.join(W, u))) fail('index.html 이 가리키는 파일이 없음:', u);
+for (const [, u] of html.matchAll(/(?:src|srcset|href)="((?!https?:)[^"#]+)"/g)) if (!existsSync(path.join(W, u))) fail('index.html 이 가리키는 파일이 없음:', u);
 for (const [, n] of html.matchAll(/src="js\/(\w+)\.js"/g)) if (!sw.includes(`'${n}'`)) fail('sw.js 캐시 목록에 빠짐:', n);
 console.log(bad ? `문제 ${bad}건` : '✓ 문법과 파일 목록 정상'); process.exit(bad ? 1 : 0);
