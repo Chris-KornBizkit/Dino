@@ -1,4 +1,4 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [story] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
@@ -7,12 +7,13 @@
 //   sound   지역·전투·우두머리마다 다른 곡이 실제로 재생되는지
 //   town    우르하라에서 모든 사람과 출입구까지 실제로 걸어가는지, 건물에 끼지 않는지
 //   room    건물 16곳에 걸어 들어가 말을 걸고 나오는지, 안에서 저장해도 마을에서 이어지는지
+//   story   주민의 부탁 전부를 받고 해내고 보상받기, 저장, 길 안내, 결말
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'skin'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'skin'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -71,6 +72,7 @@ const T = {
     await p.click('#gear'); ok(await p.evaluate(() => UI.tab === 'set' && UI.sheetOn && document.querySelectorAll('#tabs button').length === 5), '지도 옆 톱니로 설정 열기'); await p.click('#sheetX'); const over = await p.evaluate(() => [...document.querySelectorAll('#dock button,#pad button,#gear,#mapW,#me')].filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.width < 44 || r.height < 44); }).map(b => b.id || b.dataset.v)); ok(!over.length, '단추가 화면 안에 있고 누르기 넉넉함', over.join()); await p.click('#dock [data-v=bag]'); await p.click('#tabs [data-v=dex]'); await p.evaluate(() => UI.dexv(0)); if (await p.evaluate(() => !!UI.backTo)) await p.click('#sheetK'); ok(await p.evaluate(() => UI.tab === 'dex' && UI.sheetOn && !UI.backTo), '아래 메뉴로 오가고 뒤로 돌아오기'); await p.click('#sheetX');
     await p.evaluate(() => { Game.p.opt.auto = false; Game.p.opt.notime = true; Game.healAll(); World.id !== 'field' && World.load('field'); Game.startBattle({ sp: 0, lv: 9, lord: { i: 0, ...World.Z.lord } }); Battle.units.forEach(u => { u.ct = u.hero ? 0 : 9999; if (u.foe) u.hp = u.st.hp = 900; }); }); await until(() => !!UI.cmdDone);
     const q = await p.evaluate(() => { const t = Battle.E().find(u => u !== UI.sel), a = R.project(t.pos[0], t.pos[1] + .7 * t.sc, t.pos[2], {}); return { x: a.x, y: a.y, n: Battle.units.indexOf(t) }; }); await p.touchscreen.tap(q.x, q.y); ok(await p.evaluate(n => UI.sel === Battle.units[n], q.n), '적을 누르면 상대가 바뀜');
+    /* 전투가 막 시작되면 카메라가 잠깐 움직이므로 자리를 잡은 뒤에 잰다. 명령을 기다리는 동안이라 전투는 나아가지 않는다 */ await step(60);
     ok(await p.evaluate(() => { const W = innerWidth; return Battle.E().concat(Battle.A()).every(u => { const a = R.project(u.pos[0], u.pos[1] + .5, u.pos[2], {}); return a.x > 0 && a.x < W; }); }), '싸우는 이들이 모두 화면 안에 있음');
     await p.click('#cmd .atk'); ok(await p.evaluate(() => !UI.cmdDone), '공격은 한 번만 누르면 됨'); await step(60); ok(await p.evaluate(n => Battle.units.filter(u => u.foe).every((u, i) => u === Battle.units[n] || u.hp === 900), q.n), '고른 상대만 맞음'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
   },
@@ -95,7 +97,7 @@ const T = {
     await g.p.evaluate(() => { const s = JSON.parse(JSON.stringify(Game.p)); s.zone = 'mount'; s.pos = ZONES.mount.spawn; UI.menu('set'); $('#code').value = 'MF1.' + btoa(unescape(encodeURIComponent(JSON.stringify(s)))); UI.acts.imp(); UI.acts.askY(); });
     let run = true; try { await g.step(3); } catch (e) { run = false; } ok(run, '불러오는 동안 화면이 멈추지 않음'); await g.p.waitForFunction(() => !Game.busy); const z = await g.p.evaluate(() => World.id); ok(z === 'mount', '저장 코드의 지역에서 시작', `(${z})`);
     /* 마지막 우두머리를 이기면 달조각 대사 다음에 엔딩이 한 번 나온다 */
-    const e = await g.p.evaluate(() => { Game.p.quest = QUESTS.length - 1; Game.p.lords = [1, 1, 1]; Game.p.ended = false; const say = () => $('#talk').hidden ? '' : $('#talkN').textContent, o = []; Game.afterBattle('win', { lord: '아크로칸토스' }); for (let i = 0; i < 3; i++) { o.push(say()); if (o[i]) UI.acts.talkOk(); } Game.p = Game.sanitize(JSON.parse(localStorage.getItem(KEY))); Game.afterBattle('win', {}); o.push(say()); return o.join('/'); }); ok(e === '달조각/달지기나무//', '엔딩은 달조각 대사 다음에 한 번만', `(${e})`);
+    const e = await g.p.evaluate(() => { Game.p.quest = MOON_Q - 1; Game.p.lords = [1, 1, 1]; Game.p.ended = false; const say = () => $('#talk').hidden ? '' : $('#talkN').textContent, o = []; Game.afterBattle('win', { lord: '아크로칸토스' }); for (let i = 0; i < 9; i++) { const s = say(); if (s !== o.at(-1)) o.push(s); if (s) UI.acts.talkOk(); } Game.p = Game.sanitize(JSON.parse(localStorage.getItem(KEY))); Game.afterBattle('win', {}); o.push(say()); return o.join('/'); }); ok(e === '달조각/아크로칸토스의 기억/달조각/달지기나무//', '엔딩은 달조각 대사 다음에 한 번만', `(${e})`);
     /* 여분 장비도 사라지지 않고, 가득 차면 돈을 내기 전에 막는다 */
     const q = await g.p.evaluate(() => { const s = JSON.parse(JSON.stringify(Game.p)); s.gear = Array(150).fill('a1'); return Game.sanitize(s).gear.length; }); ok(q === 150, '여분 장비 150개 유지', `(${q})`);
     const b = await g.p.evaluate(() => { const p = Game.p, o = []; UI.S = SHOPS[0]; p.eq.a = 'a1'; for (const n of [GEAR_MAX - 1, GEAR_MAX]) { p.gear = Array(n).fill('a1'); p.gold = 1000; UI.acts.buyg('a2'); o.push(p.gear.length - n, 1000 - p.gold); p.eq.a = 'a1'; } UI.close(); p.gear = []; return o.join('/'); }); ok(b === '1/350/0/0', '장비가 가득 차면 사지 않음', `(${b})`);
@@ -148,6 +150,33 @@ const T = {
       const w = D.find(d => d.to === 'in_h0'), walk = async a => { Game.enter('village', [w.x + Math.sin(w.a) * (a ? .3 : 2.5) + (a ? Math.cos(w.a) * -2.5 : 0), w.z + Math.cos(w.a) * (a ? .3 : 2.5) + (a ? Math.sin(w.a) * 2.5 : 0), w.a + PI]); Game.pc.ga = 0; const v = w.a + (a ? PI / 2 : PI); for (let i = 0; i < 40 && World.id === 'village'; i++) { const q = v - Game.yaw; Input.x = Math.sin(q); Input.y = Math.cos(q); tick(1); if (Game.busy) await idle(); } Input.x = Input.y = 0; return World.id; };
       const pass = await walk(1), into = await walk(0); if (World.id !== 'village') { Game.toggleRide(); } const ride = !Game.ride && !!Game.route && $('#ride').textContent === '밖으로'; Game.route = null; Game.goQuest(); const quest = await run(() => World.id === 'village', 400); R.render = draw; return { out, pass, into, ride, quest };
     }); ok(r.out.length === 16, '문이 있는 건물 16곳', r.out.length); for (const e of r.out) ok(e.go && e.save && e.talk && e.out && e.near && e.stay, `${e.n}: 들어가기·저장·말 걸기·나오기`, e.go && e.save && e.talk && e.out && e.near && e.stay ? '' : JSON.stringify(e)); ok(r.into === 'in_h0', '문으로 걸어 들어가면 안으로', r.into); ok(r.pass === 'village', '문 앞을 지나가면 그대로', r.pass); ok(r.ride, '건물 안에서는 탑승 단추가 밖으로 단추가 됨'); ok(r.quest, '안에서 임무 가기를 누르면 밖으로 나감'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async story() {
+    const g = await open(); const r = await g.p.evaluate(async () => {
+      UI.show('#title', false); const draw = R.render; R.render = function (c) { this.resize(); this.camera(c, this.W, this.H); };
+      const tick = n => { for (let i = 0; i < n; i++) { R.n = 0; Game.update(.05); } }, idle = async () => { for (let i = 0; i < 400 && Game.busy; i++) await new Promise(r => setTimeout(r, 25)); }, bad = [], up = s => !$(s).hidden;
+      const p = Game.p = Game.fresh(1, '나래'); p.stats.talk = 1; p.team = [makeDino(12, 20)]; Game.healAll(); p.meet = 2; p.quest = 1; Game.st = 'play';
+      const pages = () => { let n = 0; while (up('#talk') && n++ < 20) UI.acts.talkOk(); return n; }, keep = id => { const s = Game.sanitize(JSON.parse(JSON.stringify(Game.p))); return JSON.stringify([s.req, s.rd, s.trk]) === JSON.stringify([p.req, p.rd, p.trk]) || bad.push(id + ' 저장'); };
+      const meet = npc => { const z = Story.door(npc), out = ['chief', ...SHOPS.map(s => s.id)].includes(npc); if (out) { if (World.id !== 'village') World.load('village'); Game.enter('village', [0, 24, PI]); } else { World.load(z); Game.enter(z, Room.zone(z).spawn); } Game.door = null; Game.near = Game.npcs.find(n => n.s.id === npc); Game.interact(); };
+      /* 때가 되어야 열린다 */ World.load('village'); Game.enter('village', [0, 24, PI]); const open = () => { const L = []; for (const id in REQ) if (Story.next(p, REQ[id].by) === id) L.push(id); return L.join(); }, first = open(); 
+      /* 길 안내만 따라가서 부탁 하나를 끝까지 */
+      meet('h0'); pages(); const ask = up('#ask'); UI.acts.askY(); const got = p.req.h0a === 0 && p.trk === 'h0a'; Game.goQuest(); let t = 0; while (!p.rd.includes('h0a') && t++ < 6000) { tick(1); if (Game.busy) await idle(); if (up('#talk')) pages(); if (!Game.route && !Game.guide && t % 20 === 0) { Game.p.hp = 999; Game.goQuest(); } if (t % 200 === 0) await new Promise(r => setTimeout(r, 560)); } const walked = p.rd.includes('h0a');
+      p.quest = MOON_Q; p.ended = true; p.lords = [1, 1, 1]; let spots = 0;
+      meet('priest'); pages(); const pr = p.quest === MOON_Q + 1;
+      for (let round = 0; round < 40; round++) { const id = Object.keys(REQ).find(id => !p.rd.includes(id) && Story.next(p, REQ[id].by) === id); if (!id) break; const q = REQ[id], k = q.g;
+        meet(q.by); pages(); if (!up('#ask')) { bad.push(id + ' 받기'); break; } UI.acts.askY(); if (p.req[id] === undefined) { bad.push(id + ' 받기'); break; } keep(id); const gold = p.gold;
+        if (k.k !== 'with' && k.k !== 'bring') { meet(q.by); pages(); if (p.rd.includes(id)) bad.push(id + ' 하기 전에 끝남'); }
+        if (k.k === 'talk') { meet(k.npc); pages(); } else if (k.k === 'bring') p.bag[k.it] = k.n + 2; else if (k.k === 'with') p.team.push(makeDino(k.sp, 20));
+        else { World.load(k.z); Game.enter(k.z, ZONES[k.z].spawn);
+          if (k.k === 'find') { if (Story.spots.length !== k.n) bad.push(id + ' 물건 ' + Story.spots.length); const S = ZONES[k.z].spawn, L = [...Story.spots]; for (const s of L) { spots++; if (!World.path(S[0], S[1], s.x, s.z)) bad.push(id + ' 길 없음'); } for (let i = 0; i < L.length; i++) { Game.wild = []; Game.pc.x = L[i].x; Game.pc.z = L[i].z; Game.pc.y = L[i].y; tick(1); if (Story.have(p, id) !== i + 1) bad.push(id + ' 줍기'); keep(id); if (!i) { Game.enter(k.z, S); if (Story.spots.length !== k.n - 1) bad.push(id + ' 다시 와도 하나 줄어 있기'); } } }
+          else if (k.k === 'jar') for (let i = 0; i < k.n; i++) Game.openJar({ x: 0, y: 0, z: 0 });
+          else { const no = SP.find(s => s.z !== k.z).id, yes = SP.find(s => s.z === k.z && (!k.e || s.e === k.e)).id, wrong = k.e && SP.find(s => s.z === k.z && s.e !== k.e)?.id; if (wrong) { Game.afterBattle('win', { beat: [wrong], tamed: [wrong] }); if (p.req[id]) bad.push(id + ' 다른 기운도 셈'); } for (let i = 0; i < k.n; i++) Game.afterBattle('win', { beat: k.k === 'win' ? [yes] : [], tamed: k.k === 'tame' ? [yes] : [] }); void no; } pages(); }
+        if (!Story.full(p, id)) { bad.push(id + ' 해도 안 끝남'); break; } keep(id); meet(q.by); pages(); if (!p.rd.includes(id) || p.req[id] !== undefined || p.gold < gold + (q.r.gold || 0)) { bad.push(id + ' 보상'); break; } if (k.k === 'bring' && p.bag[k.it] < 2) bad.push(id + ' 물건 셈'); p.team.length = 1; await new Promise(r => setTimeout(r)); }
+      const all = p.rd.length === Object.keys(REQ).length, song = Story.doneN(p), q10 = p.quest; for (let i = 0; i < 20; i++) p.dex[i] = 2; Game.checkQuest(); const last = $('#talkN').textContent, end = pages(); Game.checkQuest(); const again = up('#talk'); const s = Game.sanitize(JSON.parse(JSON.stringify(p)));
+      UI.menu('quest'); const html = $('#sheetB').textContent.includes(SONG[9]); UI.close(); const evil = Game.sanitize({ ...JSON.parse(JSON.stringify(p)), rd: ['x', '__proto__', 'h0a', 'h0a'], req: { constructor: 3, h1a: 1e9, h0a: 1 }, trk: '__proto__' });
+      R.render = draw; return { want: Object.values(REQ).reduce((n, q) => n + (q.g.k === 'find' ? q.g.n : 0), 0), bad, first, ask, got, walked, t, spots, pr, all, song, q10, last, end, again, fin: p.fin && s.fin && s.quest === QUESTS.length, html, evil: JSON.stringify([evil.rd, evil.req, evil.trk]) };
+    }); ok(r.first === 'h0a,h3a,h5a', '처음에는 가까운 부탁만 열림', r.first); ok(r.ask && r.got, '부탁을 들어주기로 하면 바로 따라감'); ok(r.walked, '길 안내만 따라가 부탁을 끝냄', `${(r.t * .05).toFixed(0)}초`); ok(r.pr, '신관을 만나면 새 임무가 이어짐');
+    ok(!r.bad.length, '모든 부탁: 받기·해내기·저장·보상', r.bad.join(', ')); ok(r.all && r.song === 10, '부탁 전부와 자장가 열 줄', r.song); ok(r.spots === r.want, '찾을 물건은 모두 걸어갈 수 있는 곳', r.spots); ok(r.end === 6 && !r.again && r.fin, '결말은 한 번만', `${r.last} ${r.end}장`); ok(r.html, '임무 화면에 자장가가 보임'); ok(r.evil === '[["h0a"],{"h1a":4},""]', '이상한 기록은 걸러 냄', r.evil); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
   },
   async balance() {
     const g = await open(), r = await g.p.evaluate(async () => {

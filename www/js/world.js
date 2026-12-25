@@ -43,8 +43,8 @@ function groundH(Z, x, z) {
   if (e > 0 && !Z.town) { let o = 1; for (const q of Z.exits) o = Math.min(o, smooth(4, 11, Math.abs(q.x) > Math.abs(q.z) ? Math.abs(z - q.z) : Math.abs(x - q.x))); h += smooth(0, 15, e) * (7 + noise(x * .13, z * .13) * 9) * o; } return h;
 }
 const World = {
-  Z: null, id: '', chunks: [], cols: [], extra: [], doors: [], smoke: [],
-  dispose() { for (const c of this.chunks) R.free(c.m); this.chunks.length = 0; this.cols.length = 0; this.doors.length = this.smoke.length = 0; this.fires = null; this.arena = this.disposeArena(); if (this.water) R.free(this.water); this.water = null; if (this.jar) { R.free(this.jar); this.jar = null; } },
+  Z: null, id: '', chunks: [], cols: [], extra: [], doors: [], smoke: [], gems: {},
+  dispose() { for (const c of this.chunks) R.free(c.m); this.chunks.length = 0; this.cols.length = 0; this.doors.length = this.smoke.length = 0; this.fires = null; this.arena = this.disposeArena(); if (this.water) R.free(this.water); this.water = null; if (this.jar) { R.free(this.jar); this.jar = null; } for (const k in this.gems) R.free(this.gems[k]); this.gems = {}; },
   disposeArena() { if (this.arena) for (const m of this.arena) R.free(m.m); return null; },
   terrain(Z, half, n, hf) {
     const g = [], st = half * 2 / n, H = new Float32Array((n + 3) * (n + 3)), I = (i, j) => (j + 1) * (n + 3) + i + 1; for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) H[I(i, j)] = hf(-half + i * st, -half + j * st);

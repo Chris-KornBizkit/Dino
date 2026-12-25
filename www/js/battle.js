@@ -112,13 +112,13 @@ const Battle = {
     else { UI.pop(t, '고개를 돌렸다', 'sub'); Snd.play('fail'); await this.wait(.6); }
   },
   async finish(res) {
-    if (this.done) return; this.done = res; this.foc = null; const p = Game.p, log = { res, gold: 0, ups: [], items: [], exp: 0 }, team = this.units.filter(u => !u.foe);
+    if (this.done) return; this.done = res; this.foc = null; const p = Game.p, log = { res, gold: 0, ups: [], items: [], exp: 0, tamed: this.tamed.map(u => u.sp), beat: this.units.filter(u => u.foe && (u.hp <= 0 || this.tamed.includes(u))).map(u => u.sp) }, team = this.units.filter(u => !u.foe);
     for (const u of team) { if (u.hero) p.hp = u.hp; else u.d.hp = u.hp; }
     const beat = this.units.filter(u => u.foe && (u.hp <= 0 || this.tamed.includes(u)));
     if (res === 'win') {
       p.stats.win++; const maxL = Math.max(...beat.map(u => u.lv)); for (const u of beat) { log.gold += Math.round((7 + u.lv * 4) * rand(.8, 1.3) * (u.lord ? 14 : 1)); if (Math.random() < .22) log.items.push(pick(['berry', 'reed', 'berry', 'reed', u.lv > 14 ? 'honey' : 'berry'])); } p.gold += log.gold; for (const i of log.items) p.bag[i] = (p.bag[i] || 0) + 1;
       const give = (o, n, f) => { const b = f(), l = o.lv, x = beat.reduce((q, e) => q + expFor(e.lv, o.lv) * (e.lord ? 7 : 1), 0), up = gainExp(o, x); log.exp = Math.max(log.exp, x); if (up) { const a = f(); o.hp = o.hp > 0 || o === p ? a.hp : 0; log.ups.push({ n, l, to: o.lv, a, b, hero: o === p }); if (o === p) p.free += up * 2; } }; give(p, p.name, () => heroStat(p)); for (const u of team) if (!u.hero && u.hp > 0) give(u.d, dinoName(u.d), () => dinoStat(u.d));
-      if (this.lord) { const i = this.lord.i; if (!p.lords[i]) { p.lords[i] = 1; const sp = this.lord.sp, d = makeDino(sp, Math.max(5, this.lord.lv - 8)); p.dex[sp] = 2; (p.team.length < 5 ? p.team : p.ranch).push(d); log.lord = SP[sp].n; } }
+      if (this.lord) { const i = this.lord.i; if (!p.lords[i]) { p.lords[i] = 1; const sp = this.lord.sp, d = makeDino(sp, Math.max(5, this.lord.lv - 8)); p.dex[sp] = 2; (p.team.length < 5 ? p.team : p.ranch).push(d); log.lord = SP[sp].n; log.li = i; } }
       if (p.hero === 3) { p.hp = Math.min(heroStat(p).hp, p.hp + heroStat(p).hp * .12 | 0); for (const d of p.team) if (d.hp > 0) d.hp = Math.min(dinoStat(d).hp, Math.round(d.hp + dinoStat(d).hp * .12)); } void maxL;
       Snd.play(log.ups.length ? 'up' : 'win'); for (const u of this.A()) u.cheer = 1;
     } else if (res === 'lose') { log.lost = Math.round(p.gold * .1); p.gold -= log.lost; Snd.play('fail'); }
