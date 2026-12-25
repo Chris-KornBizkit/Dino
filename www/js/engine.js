@@ -95,9 +95,13 @@ class Geo {
     return this;
   }
   static curve(p, sub) { if (sub < 2) return p; const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)]; for (let s = 0; s < sub; s++) { const t = s / sub, u = t * t, w = u * t; o.push(b.map((_, k) => { const v = .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * w); return k > 2 ? Math.max(.004, v) : v; })); } } o.push(p[p.length - 1]); return o; }
-  mesh() { return R.mesh(new Float32Array(this.d)); }
+  /** 테두리는 뒷면만 그려 만든다. fix 가 켜져 있으면 모든 면의 방향을 바깥으로 맞춘다 */
+  mesh() {
+    const d = new Float32Array(this.d); if (Geo.fix) for (let t = 0; t < d.length; t += 30) { const ux = d[t + 10] - d[t], uy = d[t + 11] - d[t + 1], uz = d[t + 12] - d[t + 2], vx = d[t + 20] - d[t], vy = d[t + 21] - d[t + 1], vz = d[t + 22] - d[t + 2]; if ((uy * vz - uz * vy) * (d[t + 3] + d[t + 13] + d[t + 23]) + (uz * vx - ux * vz) * (d[t + 4] + d[t + 14] + d[t + 24]) + (ux * vy - uy * vx) * (d[t + 5] + d[t + 15] + d[t + 25]) < 0) for (let k = 0; k < 10; k++) { const w = d[t + 10 + k]; d[t + 10 + k] = d[t + 20 + k]; d[t + 20 + k] = w; } }
+    return R.mesh(d);
+  }
 }
-Geo.q = 1;
+Geo.q = 1; Geo.fix = false;
 
 /* 정점의 네 번째 값(a) 규칙
    0: 기본 · 0~1: 바람 흔들림 · -1~0: 발광 · -2-n: 질감 n번 · -10: 매끈한 표면(뿔·이빨) · 2 이상: 잎사귀 카드(그림번호·모서리·흔들림) */
@@ -233,7 +237,7 @@ const R = {
     u = this.gr.u; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(this.gr.p); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1); gl.uniform1f(u.X, this.flash); gl.bindTexture(gl.TEXTURE_2D, T.t[0]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.t[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST);
   },
   camera(c, w, h) {
-    M4.look(this.V, c.eye, c.at); M4.persp(this.P, c.fov, w / h, .1, 260); if (c.shift) this.P[9] = c.shift; M4.mul(this.VP, this.P, this.V);
+    this.eye = c.eye;     M4.look(this.V, c.eye, c.at); M4.persp(this.P, c.fov, w / h, .1, 260); if (c.shift) this.P[9] = c.shift; M4.mul(this.VP, this.P, this.V);
     const V = this.V; this.I3.set([V[0], V[4], V[8], V[1], V[5], V[9], V[2], V[6], V[10]]);
   },
   passes(cam, focus, w, h, target, sky) {

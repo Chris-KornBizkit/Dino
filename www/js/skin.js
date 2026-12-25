@@ -4,7 +4,7 @@
    뼈 이름·길이·동작은 models.js 의 것을 그대로 쓰므로 animate() 는 바뀌지 않는다.
    껍질 뽑기는 오래 걸리므로 function* 로 만들어 화면이 멈추지 않게 조금씩 나누어 돌린다.
    fine: 껍질의 거칠기. 1 이면 가장 촘촘하다 */
-const Skin = { on: !/[?&]body=0/.test(location.search), fine: HQ.on ? 1 : 1.8, make: {}, tpl: new Map(), MAXB: 16, ms: 0, due: Infinity, run: 0, ready: false, slice: 0, toon: !HQ.on && /[?&]toon=1/.test(location.search) };
+const Skin = { on: !/[?&]body=0/.test(location.search), fine: HQ.on ? 1 : 1.8, make: {}, tpl: new Map(), MAXB: 16, ms: 0, due: Infinity, run: 0, ready: false, slice: 0, toon: !HQ.on && !/[?&]toon=0/.test(location.search) };
 
 /* ---- 거리 함수로 만드는 몸 ---- */
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
@@ -152,14 +152,24 @@ Skin.build = function* (id) {
   const T = dinoTemplate(id), quad = SP[id].b === 'quad', B = {}, bones = { body: 0 }, go = (n, pm) => { const r = [0, 0, 0], s = n.name === 'head' ? T.hs : 1; if (n.name === 'jaw') r[0] = .5; if (n.name === 'aL' || n.name === 'aR') r[0] = -.1; const l = T.legs.find(q => q.n === n.name.slice(0, 2)); if (l && Skin.pose[n.name]) r[0] = Skin.pose[n.name]; const w = M4.mul(M4.id(), pm, M4.compose(M4.id(), ...n.p, ...r, s, s, s)); B[n.name] = w; if (n.name !== 'root' && !(n.name in bones)) bones[n.name] = Object.keys(bones).length; for (const k of n.kids) go(k, w); if (l && n.name === l.n + 'f' && !quad) { const p = [0, -l.c * Math.cos(l.rest), l.c * Math.sin(l.rest)]; B[l.n + 't'] = M4.mul(M4.id(), w, M4.compose(M4.id(), ...p, 0, 0, 0, 1, 1, 1)); bones[l.n + 't'] = Object.keys(bones).length; } };
   Skin.pose = {}; for (const l of T.legs) { const o = [0, 1, 2].map(() => ({ r: [0, 0, 0] })); solveLeg(...o, l.y, 0, 0, l.a, l.b, l.c, l.rest, l.s, l.rest); Skin.pose[l.n] = o[0].r[0]; Skin.pose[l.n + 'k'] = o[1].r[0]; Skin.pose[l.n + 'f'] = o[2].r[0]; }
   go(T, M4.id()); const inv = Object.entries(bones).map(([n]) => Skin.inv(B[n])), Bj = M4.mul(M4.id(), B.jaw, M4.compose(M4.id(), 0, 0, 0, Skin.toon ? .13 : -.055, 0, 0, 1, 1, 1)), mk = function* (q) { const g = Skin.make[id](B, T.legs, bones, SP[id]); for (;;) { const o = Geo.q; let r; Geo.q = q; try { r = g.next(); } finally { Geo.q = o; } if (r.done) { const M = yield* Skin.mesh(r.value, bones); return M; }; yield; } }; B.jaw = Bj;
-  const hi = yield* mk(1); yield; const lo = yield* mk(.5); hi.lo = lo; /* 그림자는 가벼운 껍질로 그린다 */ return { hi, lo, bones: Object.keys(bones), inv, toe: !quad };
+  const hi = yield* mk(1); yield; const lo = yield* mk(.5); hi.lo = lo; /* 그림자는 가벼운 껍질로 그린다 */ return { hi, lo, bones: Object.keys(bones), inv, toe: !quad && T.legs.length > 0 };
 };
-/** 새 몸을 쓰는 종인가. 벨로키랍토르(5)는 아직 고화질 전투에서만 쓴다 */
-Skin.has = id => !!Skin.make[id] && (id !== 5 || HQ.on);
-/** 모든 종을 차례로 만든다. 한 번에 몇 밀리초씩만 일하고 화면에 자리를 내준다 */
-Skin.prepare = function () {
-  const run = ++Skin.run, ids = Object.keys(Skin.make).map(Number).filter(Skin.has); Skin.tpl.clear(); Skin.ready = false; Skin.ms = 0; let id, g;
-  const go = () => { if (run !== Skin.run || !Skin.on) return; const t = performance.now(); Skin.due = t + 7; try { if (!g) { if (!ids.length) { Skin.ready = true; return; } g = Skin.build(id = ids.shift()); } const r = g.next(); if (r.done) { Skin.tpl.set(id, r.value); thumbs.delete(id); thumbs.delete('b' + id); g = null; } } catch (e) { console.warn('새 몸을 만들지 못함', id, e); g = null; } const d = performance.now() - t; Skin.ms += d; Skin.slice = Math.max(Skin.slice, d); setTimeout(go, 4); }; setTimeout(go, 60);
+/** 새 몸을 쓰는 종인가. 만화풍은 모든 종, 사실풍은 트리케라토스와 고화질 전투의 벨로카랍토르(5)만 있다 */
+Skin.has = id => !!Skin.make[id] && (Skin.toon || id !== 5 || HQ.on);
+/** 만들 종의 차례표. 만화풍은 화면에 나올 종만 그때그때 만들고, 예전 방식은 처음에 모두 만든다 */
+Skin.q = [];
+Skin.rk = new Map(); Skin.lazy = false;
+Skin.want = id => {
+  if (Skin.tpl.has(id) || Skin.now === id) return; const p = Game.p, r = Skin.lazy ? 2 : Battle.on || p && p.team && p.team.some(d => d.sp === id) ? 0 : 1; /* 우리 편과 전투에 나온 종, 들판의 종, 도감 그림 순서로 만든다 */
+  if (Skin.q.includes(id)) { if (r >= Skin.rk.get(id)) return; } else Skin.q.push(id); Skin.rk.set(id, r); Skin.q.sort((a, b) => (Skin.rk.get(a) ?? 1) - (Skin.rk.get(b) ?? 1)); if (!Skin.busy) Skin.work();
+};
+/** 새 몸이 다 되면 화면에 떠 있던 옛 초상화도 바꾼다 */
+Skin.fresh = id => { for (const k of [id, 'b' + id]) { const o = thumbs.get(k); if (!o) continue; thumbs.delete(k); const L = [...document.images].filter(i => i.src === o); if (L.length) { const u = thumb(id, k !== id); for (const i of L) i.src = u; } } };
+Skin.prepare = function () { const old = [...Skin.tpl.keys(), ...Skin.q]; if (Skin.now !== undefined) old.push(Skin.now); Skin.run++; Skin.busy = false; Skin.now = undefined; Skin.tpl.clear(); Skin.ready = false; Skin.ms = 0; Skin.q = Skin.toon ? old : Object.keys(Skin.make).map(Number).filter(Skin.has); Skin.work(); };
+/** 한 번에 몇 밀리초씩만 일하고 화면에 자리를 내준다 */
+Skin.work = function () {
+  const run = Skin.run; Skin.busy = true; Skin.ready = false; let g;
+  const go = () => { if (run !== Skin.run || !Skin.on) return; const t = performance.now(); Skin.due = t + 7; try { if (!g) { if (!Skin.q.length) { Skin.busy = false; Skin.now = undefined; Skin.ready = true; return; } g = Skin.build(Skin.now = Skin.q.shift()); } const r = g.next(); if (r.done) { const id = Skin.now; Skin.tpl.set(id, r.value); g = null; Skin.now = undefined; Skin.fresh(id); } } catch (e) { console.warn('새 몸을 만들지 못함', Skin.now, e); delete Skin.make[Skin.now]; g = null; } const d = performance.now() - t; Skin.ms += d; Skin.slice = Math.max(Skin.slice, d); setTimeout(go, 4); }; setTimeout(go, Skin.toon ? 0 : 60);
 };
 /** 회전·이동·고른 배율만 있는 행렬의 역행렬 */
 Skin.inv = m => { const s = 1 / (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), o = M4.id(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 4 + j] = m[j * 4 + i] * s; for (let j = 0; j < 3; j++) o[12 + j] = -(o[j] * m[12] + o[4 + j] * m[13] + o[8 + j] * m[14]); return o; };
@@ -183,17 +193,18 @@ if (Skin.on) {
   };
   /* 만화풍 빛: 밝은 쪽과 그늘을 두 단계로 나누고, 무늬 경계를 화면에서 또렷하게 자른다 */
   const toonFS = (f, cut) => {
-    f = cut(f, 'uniform highp int SN;', 'uniform highp int SN;uniform highp float OL;uniform vec3 PC[4];float ed(float v){float e=max(fwidth(v)*.8,.02);return smoothstep(.5-e,.5+e,v);}');
-    f = cut(f, 'else if(cc.a>=0.){int l=ly;', 'else if(SN==2){if(ly==9&&cc.a==0.){a=mix(PC[0],PC[1],ed(cc.r));a=mix(a,PC[2],ed(cc.g));a=mix(a,PC[3],ed(cc.b));a*=.94+.12*ns(lp.xy*9.+lp.z*7.);}}else if(cc.a>=0.){int l=ly;');
-    return cut(f, 'if(K==1){c+=LC*pow', `if(SN==2){float li=smoothstep(-.06,.2,d)*mix(.2,1.,s),up=N.y*.5+.5;vec3 A=mix(SK*.55+GR*.8,SK*1.05+GR*.3,up);a*=.86+.24*up;c=a*(A*1.15+LC*(li*.33+.09*max(d,0.)*s));
-float r2=1.-max(dot(N,V),0.);c+=(SK*.4+LC*.08)*a*smoothstep(.55,.95,r2)*(.3+.7*up);if(OL>0.)c=a*a*.12+vec3(.01,.005,.012);}
+    f = cut(f, 'uniform highp int SN;', 'uniform highp int SN,TN;uniform highp float OL;uniform vec3 PC[4];float ed(float v){float e=max(fwidth(v)*.8,.02);return smoothstep(.5-e,.5+e,v);}');
+    f = cut(f, 'if(ly>=20){', 'if(OL>0.&&(ly>=20||cc.a<-.8))discard;if(ly>=20){');
+    f = cut(f, 'else if(K==6){vec2 f=vec2(lp.x/.17+.5,', 'else if(TN>0&&K!=6){if(SN==2&&ly==9&&cc.a==0.){a=mix(PC[0],PC[1],ed(cc.r));a=mix(a,PC[2],ed(cc.g));a=mix(a,PC[3],ed(cc.b));a*=.94+.12*ns(lp.xy*9.+lp.z*7.);}}else if(K==6){vec2 f=vec2(lp.x/(TN>0?.22:.17)+.5,');
+    return cut(f, 'if(K==1){c+=LC*pow', `if(TN>0){float li=smoothstep(-.06,.2,d)*mix(.2,1.,s),up=N.y*.5+.5;if(K==6)li=mix(.55,1.,li);vec3 A=mix(SK*.55+GR*.8,SK*1.05+GR*.3,up);if(K!=6)a*=.86+.24*up;c=a*(A*1.15+LC*(li*.33+.09*max(d,0.)*s));
+float r2=1.-max(dot(N,V),0.);c+=(SK*.4+LC*.08)*a*smoothstep(.55,.95,r2)*(.3+.7*up);if(K==7)c+=(a*1.3+.02)*LC*.16*(.4+.6*li)*smoothstep(.1,.05,abs(dot(N,vec3(0.,.86,.5))-.8));if(OL>0.)c=a*a*.12+vec3(.012,.006,.008);}
 if(K==1){c+=LC*pow`);
   };
   R.list = function (u, depth) {
-    const gl = this.gl; let lk = -1, sn = -1;
+    const gl = this.gl; let lk = -1, sn = -1, tl = -1; const E = this.eye;
     for (let i = 0; i < this.n; i++) {
-      const it = this.items[i], o = it.o, ms = depth && it.pal && it.mesh.lo || it.mesh, x = ms.x; if (depth && !it.s) continue; if (it.k !== lk) gl.uniform1i(u.K, lk = it.k); const S = x ? ms.toon && !depth ? 2 : 1 : 0; if (S !== sn) gl.uniform1i(u.SN, sn = S); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); if (!depth) gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
-      if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (S === 2) { gl.uniform3fv(u['PC[0]'], ms.toon); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.OL, .0019); gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); gl.uniform1f(u.OL, 0); gl.disable(gl.CULL_FACE); } if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
+      const it = this.items[i], o = it.o, ms = depth && it.pal && it.mesh.lo || it.mesh, x = ms.x; if (depth && !it.s) continue; if (it.k !== lk) gl.uniform1i(u.K, lk = it.k); const S = x ? ms.toon && !depth ? 2 : 1 : 0, tn = Skin.toon && !depth && it.k >= 4 ? 1 : 0; if (tn !== tl && !depth && Skin.toon) gl.uniform1i(u.TN, tl = tn); if (S !== sn) gl.uniform1i(u.SN, sn = S); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); if (!depth) gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
+      if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (S === 2) gl.uniform3fv(u['PC[0]'], ms.toon); if (tn && Math.abs(it.m[12] - E[0]) + Math.abs(it.m[14] - E[2]) < 20) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.OL, x ? .0019 : .0014); if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n); gl.uniform1f(u.OL, 0); gl.disable(gl.CULL_FACE); } if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
     }
   };
   const setup = R.setup; R.setup = function () { setup.call(this); Skin.prepare(); };
@@ -202,10 +213,10 @@ if(K==1){c+=LC*pow`);
     if (T.toe && !m.by[m.legs[0].n + 't']) for (const l of m.legs) { const n = { mesh: null, lo: null, p: [0, -l.c * Math.cos(l.rest), l.c * Math.sin(l.rest)], r: [0, 0, 0], s: [1, 1, 1], m: M4.id(), w: M4.id(), kids: [] }; m.by[l.n + 'f'].kids.push(n); m.by[l.n + 't'] = n; }
     const pal = new Float32Array(16 * Skin.MAXB); m.sk = { T, pal, n: T.bones.map(b => m.by[b]), v: T.bones.map((_, i) => pal.subarray(i * 16, i * 16 + 16)) }; m.seat = T.hi.seat;
   };
-  const born = newDino, draw = drawModel; newDino = function (id) { const m = born(id); if (Skin.has(id)) { m.skid = id; const T = Skin.tpl.get(id); if (T) wear(m, T); } return m; };
+  const born = newDino, draw = drawModel; newDino = function (id) { const m = born(id); if (Skin.has(id)) { m.skid = id; const T = Skin.tpl.get(id); if (T) wear(m, T); else Skin.want(id); } return m; };
   drawModel = function (m, x, y, z, ry, s, shadow = true, lo = false) {
-    if (m.skid === undefined || !Skin.on) return draw(m, x, y, z, ry, s, shadow, lo); const T = Skin.tpl.get(m.skid); if (!T) return draw(m, x, y, z, ry, s, shadow, lo); if (!m.sk || m.sk.T !== T) wear(m, T); const k = m.sk;
-    /* 보통 화면의 전투에서 멀리 선 공룡과 낮은 화질은 가벼운 껍질로 */ if (!HQ.on && !lo) { const e = Battle.cam.eye; lo = !R.post || World.battle && Math.hypot(x - e[0], z - e[2]) > 7.5; }
+    if (m.skid === undefined || !Skin.on) return draw(m, x, y, z, ry, s, shadow, lo); const T = Skin.tpl.get(m.skid); if (!T) { /* 들판에서는 새 몸이 될 때까지 잠깐 숨긴다 */ if (Skin.toon && Skin.has(m.skid) && !Skin.lazy && !Battle.on && !Game.ride && Game.st === 'play') return; return draw(m, x, y, z, ry, s, shadow, lo); } if (!m.sk || m.sk.T !== T) wear(m, T); const k = m.sk;
+    /* 보통 화면의 전투에서 멀리 선 공룡과 낮은 화질은 가벼운 껍질로 */ if (!HQ.on && !lo) { const e = Battle.cam.eye; lo = !R.post || World.battle && Math.hypot(x - e[0], z - e[2]) > (Skin.toon ? 5 : 7.5) || Skin.toon && !World.battle && !Skin.lazy && R.eye && Math.hypot(x - R.eye[0], z - R.eye[2]) > 7; }
     /* 발목이 젖혀져도 발가락은 땅에 붙어 있게 한다 */ if (T.toe) for (const l of m.legs) { const b = m.by; b[l.n + 't'].r[0] = -(b[l.n].r[0] + b[l.n + 'k'].r[0] + b[l.n + 'f'].r[0] + b.body.r[0]) * .8; }
     const n0 = R.n; draw(m, x, y, z, ry, s, shadow, lo); R.n = n0; for (let i = 0; i < k.n.length; i++) M4.mul(k.v[i], k.n[i].w, T.inv[i]); R.draw(lo ? T.lo : T.hi, m.by.body.w, m.o, 4, shadow); const it = R.items[R.n - 1]; it.bend = true; it.pal = k.pal;
   };

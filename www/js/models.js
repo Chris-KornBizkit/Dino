@@ -155,18 +155,20 @@ function footHuman(p, m, h) {
   q *= w; const c = Math.cos(q); if (q > 0) { FH[0] = z * w + .09 * (1 - c); FH[1] = y * w + .09 * Math.sin(q); } else { FH[0] = z * w - .06 * (1 - c); FH[1] = y * w - .06 * Math.sin(q); } FH[2] = q; return FH;
 }
 
+/** 걸음 계산에 쓰는 사람의 길이: 엉덩이 높이, 허벅지, 정강이, 발목, 몸이 기우는 축 */
+const HK0 = { h: .86, a: .4, b: .395, c: .068, pv: .9, sit: .86 };
 /** 공룡·사람 공용 절차적 애니메이션. atk: 공격 동작 0~1, dead: 쓰러짐 0~1 */
 function animate(m, dt, mv = 0, spd = 1) {
   const b = m.by, t = m.t += dt * spd, a = m.atk || 0, br = Math.sin(t * 1.9), dead = m.dead || 0, A = Math.sin(a * PI);
   if (m.kind === 'human') {
-    const h = .86, p = strideHuman(m, dt, h), w = m.wk, rn = m.rn, D = m.D, cs = Math.cos((p - .03) * TAU), mid = Math.cos((p - D / 2) * TAU * 2), sd = Math.sin((p - .04) * TAU);
+    const HB = m.K || HK0, h = HB.h, p = strideHuman(m, dt, h), w = m.wk, rn = m.rn, D = m.D, cs = Math.cos((p - .03) * TAU), mid = Math.cos((p - D / 2) * TAU * 2), sd = Math.sin((p - .04) * TAU);
     /* 걸을 때는 한 발로 설 때 가장 높고, 달릴 때는 두 발이 뜬 순간 가장 높다 */
     const bob = -w * lerp(.034, .078, rn) - .01 + mid * w * lerp(.014, -.036, rn) - A * .05, sway = -sd * w * lerp(.017, .008, rn), hip = cs * w * lerp(.026, .05, rn), yaw = -cs * w * lerp(.085, .2, rn);
     b.body.p[0] = sway; b.body.p[1] = bob; b.body.r[0] = w * lerp(.045, .2, rn) + (m.ac || 0) + A * .16; b.body.r[1] = yaw; b.body.r[2] = sd * w * lerp(.022, .03, rn);
     for (const q of [0, 1]) { const L = b[q ? 'lR' : 'lL']; L.p[0] = L.b[0] + sway; L.p[1] = L.b[1] + bob; L.p[2] = q ? -hip : hip; }
-    if (!m.sit) for (const q of [0, 1]) { const f = footHuman(p + q * .5, m, h), S = q ? 'R' : 'L', st = (q ? -.05 : .07) * (1 - w) + (a ? (q ? -.18 : .2) * A : 0) + (m.guard ? (q ? -.15 : .17) : 0); solveLeg(b['l' + S], b['k' + S], b['t' + S], h + bob, f[0] + st - (q ? -hip : hip), f[1], .4, .395, .068, -f[2], 1, 0); b['l' + S].r[2] = (q ? .03 - w * .075 : -.03 + w * .075) - sway * 1.2; }
+    if (!m.sit) for (const q of [0, 1]) { const f = footHuman(p + q * .5, m, h), S = q ? 'R' : 'L', st = (q ? -.05 : .07) * (1 - w) + (a ? (q ? -.18 : .2) * A : 0) + (m.guard ? (q ? -.15 : .17) : 0); solveLeg(b['l' + S], b['k' + S], b['t' + S], h + bob, f[0] + st - (q ? -hip : hip), f[1], HB.a, HB.b, HB.c, -f[2], 1, 0); b['l' + S].r[2] = (q ? .03 - w * .075 : -.03 + w * .075) - sway * 1.2; }
     /* 팔은 같은 쪽 다리와 반대로 흔들린다. 긴 무기를 든 팔은 덜 흔들고 무기의 기울기를 지킨다 */
-    const lg = m.wp === 'spear' || m.wp === 'staff', sw = lerp(.4, .78, rn) * w, sR = sw * (lg ? .35 : 1), fL = Math.max(0, -cs), fR = Math.max(0, cs); b.aL.r[0] = cs * sw - w * .06 + br * .02 + .03; b.aR.r[0] = -cs * sR - w * .04 - br * .02 + .03; b.aL.r[2] = -.12 - br * .01 + fL * w * .1; b.aR.r[2] = .12 + br * .01 - fR * w * (lg ? 0 : .1); b.aL.r[1] = b.aR.r[1] = 0;
+    const lg = m.wp === 'spear' || m.wp === 'staff', sw = lerp(.4, .78, rn) * w, sR = sw * (lg ? .35 : 1), fL = Math.max(0, -cs), fR = Math.max(0, cs); b.aL.r[0] = cs * sw - w * .06 + br * .02 + .03; b.aR.r[0] = -cs * sR - w * .04 - br * .02 + .03; const ou = HB.out || 0; b.aL.r[2] = -.12 - ou * .6 - br * .01 + fL * w * .1; b.aR.r[2] = .12 + ou + br * .01 - fR * w * (lg ? 0 : .1); b.aL.r[1] = b.aR.r[1] = 0; /* 머리가 큰 몸은 긴 무기를 바깥으로 세운다 */ b.eR.r[2] = ou && lg ? -(b.aR.r[2] + .17) * (1 - Math.min(1, A * 3)) : 0;
     b.eL.r[0] = -.2 - w * lerp(.12, 1.2, rn) - fL * w * lerp(.3, .25, rn); b.eR.r[0] = -.24 - w * (lg ? lerp(.15, .75, rn) : lerp(.12, 1.2, rn) + fR * lerp(.3, .25, rn));
     if (b.wp && m.wr && !a) { const T = b.aR.r[0] + b.eR.r[0] + b.body.r[0]; m.hold = lg ? lerp(-1.5, -.42, rn * w) - T : m.wr[0]; }
     for (const q of [0, 1]) { const g = -b[q ? 'lR' : 'lL'].r[0] - .04; b['f' + q].r[0] = -Math.max(0, g) * .85 - rn * w * .05; b['f' + (q + 2)].r[0] = (Math.max(0, -g) * 1.02 + b.body.r[0] + rn * w * .12) * (m.cp ? .55 : 1); }
@@ -182,7 +184,7 @@ function animate(m, dt, mv = 0, spd = 1) {
     } else if (b.wp && m.wr) b.wp.r[0] = m.hold ?? m.wr[0]; if (b.wp && !m.wr) m.wr = [...b.wp.r]; if (!a && b.wp2 && m.wp === 'bow') b.wp2.r[0] = -1.45 - w * .2;
     if (m.guard) { b.aL.r[0] = -1.25; b.eL.r[0] = -1.15; b.aR.r[0] = -1.05; b.eR.r[0] = -1.35; b.aL.r[1] = -.3; b.aR.r[1] = .3; b.body.r[0] = .12; }
     if (m.pipe) { b.aR.r[0] = -1.02 + br * .04; b.aL.r[0] = -1.08 - br * .04; b.eR.r[0] = b.eL.r[0] = -1.62; b.aR.r[2] = -.3; b.aL.r[2] = .28; b.head.r[0] = .1; }
-    if (!m.sit) { /* 윗몸은 발밑이 아니라 골반을 축으로 기운다 */ const x = b.body.r[0], z = b.body.r[2]; b.body.p[2] = -.9 * Math.sin(x); b.body.p[1] += .9 * (1 - Math.cos(x)); b.body.p[0] += .9 * Math.sin(z); }
+    if (!m.sit) { /* 윗몸은 발밑이 아니라 골반을 축으로 기운다 */ const x = b.body.r[0], z = b.body.r[2]; b.body.p[2] = -HB.pv * Math.sin(x); b.body.p[1] += HB.pv * (1 - Math.cos(x)); b.body.p[0] += HB.pv * Math.sin(z); }
     if (m.sit) { b.body.p[2] = 0; const j = m.sitB || 0; for (const s of ['L', 'R']) { const g = s === 'L' ? -1 : 1; b['l' + s].r[0] = -1.15; b['l' + s].r[2] = g * .6; b['k' + s].r[0] = 1.35; b['t' + s].r[0] = -.1; b['a' + s].r[0] = -.72 + j * .1; b['e' + s].r[0] = -.75; b['a' + s].r[2] = g * .1; b['f' + (s === 'L' ? 0 : 1)].r[0] = -.95; b['f' + (s === 'L' ? 2 : 3)].r[0] = .3; } if (b.wp && m.wr) b.wp.r[0] = m.wr[0]; b.body.p[0] = 0; b.lL.p[2] = b.lR.p[2] = 0; b.lL.p[0] = b.lL.b[0]; b.lR.p[0] = b.lR.b[0]; b.body.r[0] = .08 + (m.sitV || 0) * .16 + j * .05; b.body.r[1] = b.body.r[2] = 0; b.body.p[1] = 0; b.lL.p[1] = b.lL.b[1]; b.lR.p[1] = b.lR.b[1]; b.head.r[0] = -b.body.r[0] * .7; }
   } else {
     const G = m.legs, h = m.hy, p = stride(m, dt, h), w = m.wk, rn = m.rn, s1 = Math.sin(p * TAU), c2 = Math.cos(p * TAU * 2), quad = m.kind === 'quad';
@@ -263,7 +265,8 @@ const f0 = L => L.f ? .62 : .58;
 /** 털: 풀잎 그림을 거꾸로 달아 부드러운 모피 결을 만든다 */
 const fur = (g, p, n, l, w, col, down = [0, -1, 0]) => { const S = vnorm(vcross(n, down)), D = vnorm([down[0] + n[0] * .45, down[1] + n[1] * .45, down[2] + n[2] * .45]); g.card([p[0] + D[0] * l * .5, p[1] + D[1] * l * .5, p[2] + D[2] * l * .5], S.map(v => v * w), D.map(v => v * -l * .55), n, 3, col, 0, 0); };
 /** 같은 모형을 정밀·간단 두 벌로 만들어 거리에 따라 바꿔 쓴다 */
-function lodBuild(fn) { const a = fn(), old = Geo.q; Geo.q = .5; let b; try { b = fn(); } finally { Geo.q = old; } const go = (x, y) => { x.lo = y.mesh; x.kids.forEach((k, i) => go(k, y.kids[i])); }; go(a, b); return a; }
+function lodBuild(fn) { const fx = Geo.fix; Geo.fix = Skin.toon; try { return lodPair(fn); } finally { Geo.fix = fx; } }
+function lodPair(fn) { const a = fn(), old = Geo.q; Geo.q = .5; let b; try { b = fn(); } finally { Geo.q = old; } const go = (x, y) => { x.lo = y.mesh; x.kids.forEach((k, i) => go(k, y.kids[i])); }; go(a, b); return a; }
 function humanBuild(L, wp, tier, sk) {
   const W = L.w || 1, f = !!L.f, B = new Geo(), X = new Geo(), FL = [0, 1, 2, 3].map(() => new Geo()), sd = mix(sk, '#4a1f14', .35), cl = mute(L.cloth, .7, .72), cd = mix(cl, '#0f0c0a', .4), fu = mute(L.fur, .8, .6), tr = mute(L.trim, .9, .8), lea = C('#4f3422'), hr = mute(L.hair, .85, .8), hd = mix(hr, '#000000', .45), CL = LAY.cloth, SM = LAY.smooth;
   /* 몸: 피부는 매끈하게, 옷은 천 질감으로 */

@@ -6,7 +6,7 @@ const HQ = {
   on: false, ready: false, bad: false, inst: false, fell: false, KEY: 'moonfeather.hq', phone: matchMedia('(pointer:coarse)').matches,
   /* 기기마다 다른 설정이라 저장 기록과 따로 둔다. 1 켬, 0 끔, try 켜는 중. 켜다가 앱이 죽으면 try 가 남으므로 다음에는 끄고 시작한다 */
   keep(v) { try { localStorage.setItem(this.KEY, v); } catch (e) { } },
-  boot() { let v = null; try { v = localStorage.getItem(this.KEY); } catch (e) { } if (v === 'try') { this.fell = true; this.keep('0'); } this.saved = v === '1'; if (this.saved) this.keep('try'); this.inst = this.on = this.saved || /[?&]hq=1/.test(location.search); },
+  boot() { let v = null; try { v = localStorage.getItem(this.KEY); /* 고화질은 예전 사실풍으로 그린다. 만화풍으로 바뀐 뒤 처음 열 때 한 번만 꺼서 새 모습을 보게 한다 */ if (!localStorage.getItem('moonfeather.style')) { localStorage.setItem('moonfeather.style', 'toon'); if (v) { this.keep('0'); v = '0'; } } } catch (e) { } if (v === 'try') { this.fell = true; this.keep('0'); } this.saved = v === '1'; if (this.saved) this.keep('try'); this.inst = this.on = this.saved || /[?&]hq=1/.test(location.search); },
   /** 무사히 켜졌다 */
   fine() { if (this.saved) this.keep('1'); },
   off(msg) { this.on = false; this.saved = false; this.keep('0'); if (msg) UI.toast(msg); },
