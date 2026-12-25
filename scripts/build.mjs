@@ -9,12 +9,13 @@ const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), W = pat
 const rd = f => readFileSync(path.join(W, f), 'utf8'), safe = s => s.replaceAll('</script', '<\\/script');
 mkdirSync(path.join(D, 'artifact'), { recursive: true });
 
-const plain = rd('index.html').replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>|<script src="pwa\.js"><\/script>/g, '');
+const plain = rd('index.html').replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>|<script src="pwa\.js"><\/script>/g, '');
 for (const d of ['js', 'css', 'audio']) cpSync(path.join(W, d), path.join(D, 'artifact', d), { recursive: true });
 writeFileSync(path.join(D, 'artifact', 'index.html'), plain);
 
 const audio = readdirSync(path.join(W, 'audio')).sort().map(f => rd('audio/' + f)).join('');
 const one = plain
+  .replace('</title>', () => `</title><link rel="icon" type="image/png" href="data:image/png;base64,${readFileSync(path.join(W, 'icons/favicon-32.png')).toString('base64')}">`)
   .replace('<link rel="stylesheet" href="css/style.css">', () => `<style>${rd('css/style.css')}</style>`)
   .replace(/<script src="(js\/\w+\.js)"><\/script>/g, (_, f) => `<script>${safe(rd(f))}</script>`)
   .replace('</body>', () => `<script>var AUD=window.AUD||{};${safe(audio)}</script>\n</body>`);
