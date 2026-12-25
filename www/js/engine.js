@@ -101,7 +101,7 @@ Geo.q = 1;
 
 /* 정점의 네 번째 값(a) 규칙
    0: 기본 · 0~1: 바람 흔들림 · -1~0: 발광 · -2-n: 질감 n번 · -10: 매끈한 표면(뿔·이빨) · 2 이상: 잎사귀 카드(그림번호·모서리·흔들림) */
-const LAY = { grass: -2, dirt: -3, rock: -4, snow: -5, bark: -6, scale: -7, cloth: -8, thatch: -9, smooth: -10 };
+const LAY = { grass: -2, dirt: -3, rock: -4, snow: -5, bark: -6, scale: -7, cloth: -8, thatch: -9, smooth: -10, brick: -12 };
 const VS = `#version 300 es
 precision highp float;precision highp int;layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec4 c;
 uniform highp mat4 M;uniform mat4 VP,LP;uniform vec4 B;uniform highp float T;uniform highp int K;out vec3 w,nn,lp,ln;out vec4 cc;out vec4 ls;out vec2 uv;flat out int ly;
@@ -132,8 +132,8 @@ else if(K==2){vec2 g=w.xz*.42;vec3 A=texture(U,vec3(g,GL.x)).rgb,A2=texture(U,ve
 vec3 q=N;float sl=smoothstep(.86,.7,N.y);a*=mix(.42+1.05*t.b,1.,.0)*(.82+.3*A2.b)*(.78+.42*m);N=normalize(N+vec3(t.x*2.-1.,0.,t.y*2.-1.)*.55);if(sl>.01){vec3 n2=q;float r=tri(w*.3,n2,2.,.8);a=mix(a,mix(cc.rgb,vec3(.16,.14,.125),.55)*(.35+1.3*r),sl);N=normalize(mix(N,n2,sl));}}
 else if(K==6){vec2 f=vec2(lp.x/.17+.5,1.-(lp.y+.002)/.2);float ms=smoothstep(.02,.05,lp.z)*step(0.,f.y)*step(f.y,1.);vec3 t=texture(FT,vec2(clamp(f.x,.004,.996)*.5+(BK>.5?.5:0.),f.y)).rgb;a=mix(a,pow(t,vec3(2.2)),ms);sss=1.;gl=.1;}
 else if(K==7){float s=ns(vec2(atan(lp.x,lp.z+.02)*46.,lp.y*7.))*.6+ns(vec2(atan(lp.x,lp.z+.02)*120.,lp.y*11.))*.4;a*=.6+.75*s;gl=-1.;}
-else if(cc.a>=0.){int l=ly;if(l==9)l=K==4?5:K==0?2:9;float k=l==5?1.15:l==6?3.6:l==4?.55:l==7?.55:l==2?.42:.6;
-if(l<8){vec3 n=ll;float t=tri(lp*k,n,float(l),l==5?.75:l==6?.5:.9);a*=.34+1.25*t;N=normalize(mat3(M)*n);ao=.7+.45*t;gl=l==5?.38:l==6?.06:l==4?.05:.1;}else gl=l==8?.5:.0;if(K==5&&l==9){sss=1.;gl=.1;}}
+else if(cc.a>=0.){int l=ly;if(l==9)l=K==4?5:K==0?2:9;float k=l==5?1.15:l==6?3.6:l==4?.55:l==7?.55:l==2?.42:l==10?.5:.6;
+if(l<8||l==10){vec3 n=ll;float t=tri(lp*k,n,l==10?8.:float(l),l==5?.75:l==6?.5:.9);a*=.34+1.25*t;N=normalize(mat3(M)*n);ao=.7+.45*t;gl=l==5?.38:l==6?.06:l==4?.05:.1;}else gl=l==8?.5:.0;if(K==5&&l==9){sss=1.;gl=.1;}}
 vec3 q=ls.xyz*.5+.5;float s=1.;if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.){float e=.9/1400.;s=0.;q.z-=.0016;s+=texture(S,q+vec3(e,e,0));s+=texture(S,q+vec3(-e,e,0));s+=texture(S,q+vec3(e,-e,0));s+=texture(S,q+vec3(-e,-e,0));s*=.25;vec2 b=abs(ls.xy);s=mix(s,1.,smoothstep(.8,1.,max(b.x,b.y)));}
 float d=dot(N,L),df=smoothstep(-.06,.9,d)*s;if(cc.a>0.&&K!=2)df=max(df,(.32+.55*pow(max(dot(-V,L),0.),3.))*s);
 if(sss>0.)df=mix(df,smoothstep(-.35,.85,d)*mix(1.,s,.8),.75);
@@ -176,8 +176,8 @@ const R = {
   env: { sun: [.5, .8, .3], lc: [1.5, 1.35, 1.1], sky: [.5, .6, .75], gr: [.25, .22, .18], fog: [.7, .8, .9], fr: [40, 110], top: [.2, .45, .8], cl: 1 },
   /** 질감 그림을 풀어 GPU에 올린다 */
   async loadTex() {
-    const gl = this.gl, im = async u => { const i = new Image(); i.src = u; await i.decode(); return i; }, [b, l] = await Promise.all([im(TEX.base), im(TEX.leaf)]), N = 512, cv = document.createElement('canvas'); cv.width = N; cv.height = N * 8; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.TU); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, N, N, 8); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, N, N, 8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(x.getImageData(0, 0, N, N * 8).data.buffer)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const e = gl.getExtension('EXT_texture_filter_anisotropic'); if (e) gl.texParameteri(gl.TEXTURE_2D_ARRAY, e.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    const gl = this.gl, im = async u => { const i = new Image(); i.src = u; await i.decode(); return i; }, [b, l] = await Promise.all([im(TEX.base), im(TEX.leaf)]), N = 512, cv = document.createElement('canvas'); cv.width = N; cv.height = N * 9; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.TU); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, N, N, 9); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, N, N, 9, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(x.getImageData(0, 0, N, N * 9).data.buffer)); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const e = gl.getExtension('EXT_texture_filter_anisotropic'); if (e) gl.texParameteri(gl.TEXTURE_2D_ARRAY, e.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     gl.activeTexture(gl.TEXTURE3); gl.deleteTexture(this.TL); this.TL = this.tex2(l, true); gl.activeTexture(gl.TEXTURE0); cv.width = cv.height = 1;
   },
   tex2(src, mip) { const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); if (src) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([140, 140, 140, 255])); if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); return t; },

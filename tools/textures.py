@@ -1,5 +1,5 @@
 """질감 제작기. 이어 붙여도 티가 나지 않는 무늬를 수식으로 만든다.
-기본 질감 8장: R,G = 요철 방향, B = 밝기 / 잎사귀 그림판: 투명도 포함"""
+기본 질감 9장: R,G = 요철 방향, B = 밝기 / 잎사귀 그림판: 투명도 포함"""
 import numpy as np, base64, pathlib, io
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import gaussian_filter, map_coordinates
@@ -35,6 +35,11 @@ v = warp(fbm(13, 5, 7.), 26, 40); ri = np.abs(np.sin(v * 22)); L.append(pack(ri 
 d1, d2, i, n = cells(1156, 1.9, grid=True); e = np.clip((d2 - d1) / 8, 0, 1); dome = e ** .55; tone = rng.uniform(.0, 1, n)[i]; big = fbm(60, 3); L.append(pack(dome + big * .5, .3 + .36 * dome + .14 * tone + .22 * (big - .5), 2.6))
 wv = .5 + .25 * np.sin(X * 2 * np.pi * 64 / N) * np.sign(np.sin(Y * 2 * np.pi * 32 / N)) + .25 * np.sin(Y * 2 * np.pi * 64 / N); fl = fbm(50, 5); L.append(pack(wv * .22 + warp(fl, 40, 30) * 1.1, .4 + .18 * wv + .4 * (fl - .3), 4.5))
 t = warp(fbm(2.6, 3, 16.), 7, 60); L.append(pack(t, .12 + .8 * t, 4.5))
+# 벽돌: 가로 6장, 세로 16줄을 반 장씩 어긋나게 쌓는다. 다른 질감의 무늬가 바뀌지 않게 난수를 따로 쓴다
+bk = np.random.default_rng(41); wob = lambda s, k: (nm(gaussian_filter(bk.normal(size=(N, N)), s, mode='wrap')) - .5) * k
+yy = (Y + wob(9, 5)) % N; row = (yy / N * 16).astype(int) % 16; xx = (X + wob(9, 6) + (row % 2) * N / 12) % N; cx = xx / N * 6; col = cx.astype(int) % 6; fx = np.minimum(cx % 1, 1 - cx % 1) * N / 6; fy = yy / N * 16 % 1; fy = np.minimum(fy, 1 - fy) * N / 16
+ed = np.clip((np.minimum(fx, fy) - 1.4) / 4.2, 0, 1) ** .6; ton = bk.uniform(0, 1, (16, 6))[row, col]; tilt = bk.uniform(-1, 1, (16, 6))[row, col] * (cx % 1 - .5); gr = nm(gaussian_filter(bk.normal(size=(N, N)), 1.3, mode='wrap')); wr = nm(gaussian_filter(bk.normal(size=(N, N)), 22, mode='wrap'))
+L.append(pack(ed * .8 + tilt * .12 + gr * .28 + wr * .3, .16 + ed * (.22 + .2 * ton) + .12 * gr + .16 * wr, 3.4))
 sheet = np.concatenate(L, 0); im = Image.fromarray((sheet * 255).astype('uint8')); bio = io.BytesIO(); im.save(bio, 'WEBP', quality=84, method=6); a = bio.getvalue()
 # ---- 잎사귀 그림판 (2x2): 넓은잎, 침엽수 가지, 고사리, 풀포기 ----
 S = 1024; Q = 2; sheet = Image.new('RGBA', (S * Q, S * Q), (0, 0, 0, 0)); H = S * Q // 2

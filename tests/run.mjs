@@ -1,16 +1,17 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
 //   app     휴대폰 앱의 뒤로 가기와 고화질 설정이 안전하게 켜지고 꺼지는지
 //   ui      한 번 눌러 공격, 상대 바꾸기, 약으로 회복, 좋은 장비, 지도 이동
 //   sound   지역·전투·우두머리마다 다른 곡이 실제로 재생되는지
+//   town    우르하라에서 모든 사람과 출입구까지 실제로 걸어가는지, 건물에 끼지 않는지
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -105,6 +106,15 @@ const T = {
         out.push({ z, seen, stuck, exits: World.Z.exits.every(e => World.path(S[0], S[1], e.x, e.z)) && !!World.path(S[0], S[1], L.x, L.z) }); }
       R.render = rr; Game.go = go; return out;
     }); for (const o of r) { ok(!o.stuck, `${o.z}: 갇힌 공룡 ${o.stuck} / ${o.seen}`); ok(o.exits, `${o.z}: 출입구와 우두머리까지 길 있음`); } ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async town() {
+    console.log('마을 걷기'); const g = await open(); const r = await g.p.evaluate(() => {
+      UI.show('#title', false); Game.p = Game.fresh(1, '나래'); Game.p.quest = 3; Game.p.stats.talk = 1; Game.p.team = [makeDino(12, 10)]; Game.healAll(); const draw = R.render; R.render = function (c) { this.resize(); this.camera(c, this.W, this.H); }; Game.enter('village', [0, 31, PI]);
+      const out = [], go = (n, x, z) => { Game.walkTo(x, z); let t = 0; while (Game.route && t++ < 1500) { R.n = 0; Game.update(.05); } out.push([n, dist2(Game.pc.x, Game.pc.z, x, z), t * .05]); }; for (const n of Game.npcs) { go(n.s.n, n.x, n.z); go('큰길', 0, 24); }
+      /* 예전 기록이 지금의 건물이나 성벽 자리에서 저장되어 있어도 걸을 수 있는 자리로 옮겨 준다 */
+      let bad = 0; for (let x = -45; x <= 45; x += 5) for (let z = -45; z <= 45; z += 5) { Game.enter('village', [x, z, 0]); if (!World.reach[World.cell(Game.pc.x, Game.pc.z)]) bad++; }
+      Game.enter('village', [0, 24, PI]); Game.walkTo(0, 39); let t = 0; while (World.id === 'village' && !Game.busy && t++ < 800) { R.n = 0; Game.update(.05); } R.render = draw; return { out, bad, left: t < 800 };
+    }); for (const [n, d, t] of r.out) if (n !== '큰길' || d > 2.5) ok(d < 2.5, `${n}까지 걸어감`, `${t.toFixed(0)}초, 남은 거리 ${d.toFixed(1)}`); ok(!r.bad, '어디서 이어 해도 갇히지 않음', r.bad || ''); ok(r.left, '성문으로 나가 들판으로 이동'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
   },
   async balance() {
     const g = await open(), r = await g.p.evaluate(async () => {

@@ -48,6 +48,7 @@ APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk
 | `www/js/shell.js` | 휴대폰 앱의 뒤로 가기, 버전 표시 |
 | `www/js/audio.js` | 음악·효과음 재생 |
 | `www/js/textures.js` | 질감 그림 (자동 생성) |
+| `www/js/city.js` | 우르하라 건물 |
 | `www/js/icons.js` | 화면 그림 기호 |
 | `www/audio/*.js` | 음악 11곡과 효과음 (자동 생성) |
 | `tools/score.py`, `tools/music.py`, `tools/textures.py` | 음악, 효과음, 질감을 만드는 프로그램. Python, numpy, scipy, Pillow 필요. MP3 변환은 ffmpeg 또는 Windows 내장 기능 |

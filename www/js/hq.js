@@ -60,7 +60,7 @@ else if(K==1){float r=ns(g_dummy(w.xz));N=normalize(vec3(r-.5,3.,r-.5));ro=.12;f
 else if(K==6){vec2 f=vec2(lp.x/.17+.5,1.-(lp.y+.002)/.2);float ms=smoothstep(.02,.05,lp.z)*step(0.,f.y)*step(f.y,1.);vec3 t=texture(FT,vec2(clamp(f.x,.004,.996)*.5+(BK>.5?.5:0.),f.y)).rgb;a=mix(a,pow(t,vec3(2.2)),ms);sk=1.;ro=.46;}
 else if(K==7){float s=ns(vec2(atan(lp.x,lp.z+.02)*46.,lp.y*7.))*.5+ns(vec2(atan(lp.x,lp.z+.02)*150.,lp.y*13.))*.5;a*=.35+1.05*s;cav=.4+.7*s;ro=.4;}
 else if(cc.a>=0.){int l=ly;if(l==9)l=K==4?5:K==0?2:9;
-if(l<8){vec3 n=ll;float t;
+if(l<8||l==10){vec3 n=ll;float t;if(l==10)l=8;
 if(l==5){/* 비늘: 큰 무늬와 잔 무늬를 겹치고, 색을 얼룩지게 한다 */t=tri(lp*2.5,n,5.,.8);float t2=tri(lp*6.3+.3,n,5.,.45);float t3=tri(lp*1.4+.7,n,2.,.35);
 float bl=ns(lp.xz*3.1+lp.y*2.)*.6+ns(lp.zy*9.+lp.x*5.)*.4;t=t*.55+t2*.3+t3*.15;a=mix(vec3(dot(a,vec3(.3,.6,.1))),a,.88)*vec3(.98,.95,.88);a*=(.22+1.35*t)*(.68+.6*bl);a=mix(a,vec3(.1,.075,.05),smoothstep(.42,.02,w.y)*(.35+.4*bl));cav=.35+.95*t;ro=mix(.68,.42,t);f0=.045;}
 else{float k=l==6?3.6:l==4?.7:l==7?.55:l==2?.5:.6;t=tri(lp*k,n,float(l),l==6?.6:1.1);float t2=tri(lp*k*(l==2?4.3:2.7)+.4,n,float(l),.55);t=t*.65+t2*.35;
