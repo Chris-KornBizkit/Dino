@@ -194,14 +194,14 @@ if (Skin.on) {
   /* 만화풍 빛: 밝은 쪽과 그늘을 두 단계로 나누고, 무늬 경계를 화면에서 또렷하게 자른다 */
   const toonFS = (f, cut) => {
     f = cut(f, 'uniform highp int SN;', 'uniform highp int SN,TN;uniform highp float OL;uniform vec3 PC[4];float ed(float v){float e=max(fwidth(v)*.8,.02);return smoothstep(.5-e,.5+e,v);}');
-    f = cut(f, 'if(ly>=20){', 'if(OL>0.&&(ly>=20||cc.a<-.8))discard;if(ly>=20){');
+    f = cut(f, 'void main(){', TWorld.lib + 'void main(){float ik=1.;'); f = cut(f, 'if(ly>=20){', 'if(OL>0.&&(ly>=20||cc.a<-.8))discard;' + TWorld.alb + 'else if(ly>=20){'); f = cut(f, 'float f=smoothstep(FR.x,FR.y,D),z=exp(-max(w.y-1.,0.)*.09);f=max(f,smoothstep(8.,FR.y,D)*.45*z)*.93;', 'float f=smoothstep(FR.x,FR.y,D)*.94;if(K>3&&FR.x<800.)ik=F.a<.99?0.:smoothstep(15.,20.,D);ik*=1.-f;'); f = cut(f, 'vec3(1./2.2)),1.);}', 'vec3(1./2.2)),ik);}');
     f = cut(f, 'else if(K==6){vec2 f=vec2(lp.x/.17+.5,', 'else if(TN>0&&K!=6){if(SN==2&&ly==9&&cc.a==0.){a=mix(PC[0],PC[1],ed(cc.r));a=mix(a,PC[2],ed(cc.g));a=mix(a,PC[3],ed(cc.b));a*=.94+.12*ns(lp.xy*9.+lp.z*7.);}}else if(K==6){vec2 f=vec2(lp.x/(TN>0?.22:.17)+.5,');
     return cut(f, 'if(K==1){c+=LC*pow', `if(TN>0){float li=smoothstep(-.06,.2,d)*mix(.2,1.,s),up=N.y*.5+.5;if(K==6)li=mix(.55,1.,li);vec3 A=mix(SK*.55+GR*.8,SK*1.05+GR*.3,up);if(K!=6)a*=.86+.24*up;c=a*(A*1.15+LC*(li*.33+.09*max(d,0.)*s));
-float r2=1.-max(dot(N,V),0.);c+=(SK*.4+LC*.08)*a*smoothstep(.55,.95,r2)*(.3+.7*up);if(K==7)c+=(a*1.3+.02)*LC*.16*(.4+.6*li)*smoothstep(.1,.05,abs(dot(N,vec3(0.,.86,.5))-.8));if(OL>0.)c=a*a*.12+vec3(.012,.006,.008);}
-if(K==1){c+=LC*pow`);
+float r2=1.-max(dot(N,V),0.);c+=(SK*.4+LC*.08)*a*smoothstep(.55,.95,r2)*(.3+.7*up);if(K==7)c+=(a*1.3+.02)*LC*.16*(.4+.6*li)*smoothstep(.1,.05,abs(dot(N,vec3(0.,.86,.5))-.8));if(OL>0.)c=a*a*.12+vec3(.012,.006,.008);}${TWorld.lit}
+if(K==1&&TN>9){c+=LC*pow`);
   };
   R.list = function (u, depth) {
-    const gl = this.gl; let lk = -1, sn = -1, tl = -1; const E = this.eye;
+    const gl = this.gl; let lk = -1, sn = -1, tl = -1; if (Skin.toon && !depth && World.Z) { gl.uniform3fv(u.GP, C(World.Z.gp || World.Z.gc[2])); gl.uniform3fv(u.GS, C(World.Z.gs || World.Z.gc[3])); } const E = this.eye;
     for (let i = 0; i < this.n; i++) {
       const it = this.items[i], o = it.o, ms = depth && it.pal && it.mesh.lo || it.mesh, x = ms.x; if (depth && !it.s) continue; if (it.k !== lk) gl.uniform1i(u.K, lk = it.k); const S = x ? ms.toon && !depth ? 2 : 1 : 0, tn = Skin.toon && !depth && it.k >= 4 ? 1 : 0; if (tn !== tl && !depth && Skin.toon) gl.uniform1i(u.TN, tl = tn); if (S !== sn) gl.uniform1i(u.SN, sn = S); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); if (!depth) gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
       if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (S === 2) gl.uniform3fv(u['PC[0]'], ms.toon); if (tn && Math.abs(it.m[12] - E[0]) + Math.abs(it.m[14] - E[2]) < 20) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.OL, x ? .0019 : .0014); if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n); gl.uniform1f(u.OL, 0); gl.disable(gl.CULL_FACE); } if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);

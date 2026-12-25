@@ -1,4 +1,4 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
@@ -6,12 +6,13 @@
 //   ui      한 번 눌러 공격, 상대 바꾸기, 약으로 회복, 좋은 장비, 지도 이동
 //   sound   지역·전투·우두머리마다 다른 곡이 실제로 재생되는지
 //   town    우르하라에서 모든 사람과 출입구까지 실제로 걸어가는지, 건물에 끼지 않는지
+//   room    건물 16곳에 걸어 들어가 말을 걸고 나오는지, 안에서 저장해도 마을에서 이어지는지
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'skin'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'skin'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -132,6 +133,21 @@ const T = {
       let bad = 0; for (let x = -45; x <= 45; x += 5) for (let z = -45; z <= 45; z += 5) { Game.enter('village', [x, z, 0]); if (!World.reach[World.cell(Game.pc.x, Game.pc.z)]) bad++; }
       Game.enter('village', [0, 24, PI]); Game.walkTo(0, 39); let t = 0; while (World.id === 'village' && !Game.busy && t++ < 800) { R.n = 0; Game.update(.05); } R.render = draw; return { out, bad, left: t < 800 };
     }); for (const [n, d, t] of r.out) if (n !== '큰길' || d > 2.5) ok(d < 2.5, `${n}까지 걸어감`, `${t.toFixed(0)}초, 남은 거리 ${d.toFixed(1)}`); ok(!r.bad, '어디서 이어 해도 갇히지 않음', r.bad || ''); ok(r.left, '성문으로 나가 들판으로 이동'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async room() {
+    console.log('건물 드나들기'); const g = await open(); const r = await g.p.evaluate(async () => {
+      UI.show('#title', false); Game.p = Game.fresh(1, '나래'); Game.p.quest = 3; Game.p.stats.talk = 1; Game.p.team = [makeDino(12, 10)]; Game.healAll(); const draw = R.render; R.render = function (c) { this.resize(); this.camera(c, this.W, this.H); };
+      const tick = n => { for (let i = 0; i < n; i++) { R.n = 0; Game.update(.05); } }, idle = async () => { for (let i = 0; i < 400 && Game.busy; i++) await new Promise(r => setTimeout(r, 25)); }, run = async (f, m = 900) => { let t = 0; while (!f() && t++ < m) { tick(1); if (Game.busy) await idle(); } return f(); }, out = [];
+      Game.enter('village', [0, 24, PI]); const D = World.doors.map(d => ({ ...d })), gl = R.g || R.gl, base = [];
+      for (const d of D) { const e = { n: d.n }; out.push(e);
+        /* 지도에서 고르면 걸어가서 들어간다 */ Game.walkTo(d.x, d.z, { door: d.to }); e.go = await run(() => World.id === d.to); if (!e.go) { e.at = [Game.pc.x, Game.pc.z, d.x, d.z].map(v => +v.toFixed(1)); World.load('village'); Game.enter('village', [0, 24, PI]); continue; }
+        e.mesh = World.chunks.length; Game.save(); const s = JSON.parse(localStorage.getItem('moonfeather.save.v1')), o = Room.out[d.to].at; e.save = s.zone === 'village' && dist2(s.pos[0], s.pos[1], o[0], o[1]) < .1 && Game.sanitize(s).zone === 'village';
+        /* 주인에게 말을 건다 */ const n = Game.npcs[0]; UI.close(); Game.walkTo(n.x, n.z, { npc: n.s.id }); e.talk = await run(() => UI.sheetOn || !$('#talk').hidden, 400); if (UI.sheetOn) UI.close(); $('#talk').hidden = true; UI.talkCb = null; Game.route = null;
+        /* 문으로 나간다 */ const x = World.Z.exits[0]; Game.walkTo(x.x, x.z); e.out = await run(() => World.id === 'village', 400); e.near = dist2(Game.pc.x, Game.pc.z, d.x, d.z) < 4; tick(30); await idle(); e.stay = World.id === 'village'; if (World.id !== 'village') Game.enter('village', [0, 24, PI]); }
+      /* 손잡이로 문을 향해 걸으면 들어가고, 문 앞을 옆으로 지나가면 들어가지 않는다 */
+      const w = D.find(d => d.to === 'in_h0'), walk = async a => { Game.enter('village', [w.x + Math.sin(w.a) * (a ? .3 : 2.5) + (a ? Math.cos(w.a) * -2.5 : 0), w.z + Math.cos(w.a) * (a ? .3 : 2.5) + (a ? Math.sin(w.a) * 2.5 : 0), w.a + PI]); Game.pc.ga = 0; const v = w.a + (a ? PI / 2 : PI); for (let i = 0; i < 40 && World.id === 'village'; i++) { const q = v - Game.yaw; Input.x = Math.sin(q); Input.y = Math.cos(q); tick(1); if (Game.busy) await idle(); } Input.x = Input.y = 0; return World.id; };
+      const pass = await walk(1), into = await walk(0); if (World.id !== 'village') { Game.toggleRide(); } const ride = !Game.ride; Game.goQuest(); const quest = await run(() => World.id === 'village', 400); R.render = draw; return { out, pass, into, ride, quest };
+    }); ok(r.out.length === 16, '문이 있는 건물 16곳', r.out.length); for (const e of r.out) ok(e.go && e.save && e.talk && e.out && e.near && e.stay, `${e.n}: 들어가기·저장·말 걸기·나오기`, e.go && e.save && e.talk && e.out && e.near && e.stay ? '' : JSON.stringify(e)); ok(r.into === 'in_h0', '문으로 걸어 들어가면 안으로', r.into); ok(r.pass === 'village', '문 앞을 지나가면 그대로', r.pass); ok(r.ride, '건물 안에서는 탑승하지 않음'); ok(r.quest, '안에서 임무 가기를 누르면 밖으로 나감'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
   },
   async balance() {
     const g = await open(), r = await g.p.evaluate(async () => {
