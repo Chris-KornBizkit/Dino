@@ -136,23 +136,37 @@ function solveLeg(U, Lw, Ft, hy, fz, fy, a, b, c, rho, sgn, rest) {
 }
 /** 걸음 주기 갱신: 실제 이동 거리에서 속도·보폭·주기를 구한다 */
 function stride(m, dt, h) {
-  const v = dt > 0 ? Math.min(12, (m.vd || 0) / dt) : m.v || 0; m.vd = 0; if (dt > 0) m.v = lerp(m.v || 0, v, 1 - Math.exp(-dt * 9)); const s = (m.v || 0) / h, run = smooth(1.5, 4.2, s), S = h * lerp(.62, 1.02, run) * smooth(0, .55, s + .12), D = lerp(.64, .42, run); if (dt > 0) m.ph = ((m.ph || 0) + Math.min(3.1, m.v * D / Math.max(S, h * .2)) * dt) % 1; m.wk = smooth(.04, .4, s); m.rn = run; m.S = S; m.D = D; return m.ph || 0;
+  const v = dt > 0 ? Math.min(12, (m.vd || 0) / dt) : m.v || 0; m.vd = 0; if (dt > 0) m.v = lerp(m.v || 0, v, 1 - Math.exp(-dt * 9)); const s = (m.v || 0) / h, run = smooth(1.5, 4.2, s), S = h * lerp(.62, 1.02, run) * smooth(0, .55, s + .12), D = lerp(.64, .42, run); const f = dt > 0 ? Math.min(3.1, m.v * D / Math.max(S, h * .2)) : 0; m.ph = ((m.ph || 0) + f * dt) % 1; m.wk = smooth(.04, .4, s); /* 꼬리는 걸음과 같은 빠르기로 흔들되, 섰다가 걸을 때 갑자기 돌지 않도록 이어서 센다 */ m.tp = ((m.tp ?? rand(TAU)) + Math.max(.8 * (1 - m.wk), f * TAU) * dt) % (TAU * 10); m.rn = run; m.S = S; m.D = D; return m.ph || 0;
 }
 /** 한 발의 위치: [앞뒤, 높이, 발목 젖힘] */
-function footAt(p, m, h) { p = ((p % 1) + 1) % 1; const D = m.D, S = m.S, w = m.wk; if (p < D) { const t = p / D; return [lerp(S / 2, -S / 2, t) * w, 0, w * (smooth(.62, 1, t) * .55 - (1 - smooth(0, .14, t)) * .12)]; } const t = (p - D) / (1 - D), e = t * t * (3 - 2 * t); return [lerp(-S / 2, S / 2, e) * w, Math.sin(PI * Math.pow(t, .8)) * h * lerp(.13, .25, m.rn) * w, w * lerp(.55, -.12, smooth(.1, .95, t)) + w * Math.sin(PI * t) * .45]; }
+function footAt(p, m, h) { p = ((p % 1) + 1) % 1; const D = m.D, S = m.S, w = m.wk; if (p < D) { const t = p / D; return [lerp(S / 2, -S / 2, t) * w, 0, w * (smooth(.62, 1, t) * .55 - (1 - smooth(0, .14, t)) * .12)]; } const t = (p - D) / (1 - D), e = t * t * (3 - 2 * t); return [lerp(-S / 2, S / 2, e) * w, Math.sin(PI * Math.pow(t, .8)) * h * lerp(.17, .3, m.rn) * w, w * lerp(.55, -.12, smooth(.1, .95, t)) + w * Math.sin(PI * t) * .45]; }
 
-/* 사람 걸음: 뒤꿈치로 딛고 발볼로 민다. 속도가 오르면 보폭이 먼저 길어지고, 달리면 두 발이 함께 뜨는 순간이 생긴다 */
+/* 사람 걸음: 뒤꿈치로 딛고 발볼로 민다. 속도가 오르면 보폭이 먼저 길어지고, 달리면 땅을 짧게 차고 두 발이 함께 뜬다 */
 function strideHuman(m, dt, h) {
   const v = dt > 0 ? Math.min(12, (m.vd || 0) / dt) : m.v || 0, o = m.v || 0; m.vd = 0; if (dt > 0) { m.v = lerp(o, v, 1 - Math.exp(-dt * 10)); m.ac = lerp(m.ac || 0, clamp((m.v - o) / dt * .012, -.1, .14), 1 - Math.exp(-dt * 8)); }
-  const s = m.v || 0, run = smooth(2, 3.7, s), S = h * lerp(lerp(.42, .88, smooth(.2, 1.9, s)), 1.18, run), D = lerp(.62, .36, run); if (dt > 0) m.ph = ((m.ph || 0) + Math.min(2.3, s * D / S) * dt) % 1; m.wk = smooth(.05, .7, s); m.rn = run; m.S = S; m.D = D; return m.ph || 0;
+  const s = m.v || 0, run = smooth(2, 3.7, s), S = h * lerp(lerp(.42, .92, smooth(.2, 1.9, s)), 1.16, run), D = lerp(.6, .29, run); if (dt > 0) { m.ph = ((m.ph || 0) + Math.min(2.3, s * D / S) * dt) % 1; /* 도는 쪽으로 몸을 기울인다 */ m.bk = lerp(m.bk || 0, clamp((m.tw || 0) / dt * .055, -.2, .2) * smooth(.8, 4, s), 1 - Math.exp(-dt * 9)); m.tw = 0; } m.wk = smooth(.05, .7, s); m.rn = run; m.S = S; m.D = D; return m.ph || 0;
 }
 const FH = [0, 0, 0];
 /** 사람 발: [앞뒤, 높이, 발끝을 내린 각]. 디딘 동안은 땅에 붙어 몸과 같은 빠르기로 뒤로 간다 */
 function footHuman(p, m, h) {
-  p = ((p % 1) + 1) % 1; const D = m.D, S = m.S, w = m.wk, rn = m.rn, F = lerp(.5, .4, rn) * S, B = F - S, hs = lerp(.34, .1, rn), to = lerp(.72, 1.05, rn); let z, q, y = 0;
+  p = ((p % 1) + 1) % 1; const D = m.D, S = m.S, w = m.wk, rn = m.rn, F = lerp(.5, .33, rn) * S, B = F - S, hs = lerp(.34, .1, rn), to = lerp(.72, 1.05, rn); let z, q, y = 0;
   if (p < D) { const t = p / D; z = lerp(F, B, t); q = -hs * (1 - smooth(0, .2, t)) + to * Math.pow(smooth(.5, 1.12, t), 1.3) * 1.15; }
-  else { const t = (p - D) / (1 - D), k = -S / D * (1 - D), t2 = t * t, t3 = t2 * t; z = (2 * t3 - 3 * t2 + 1) * B + (t3 - 2 * t2 + t) * k + (3 * t2 - 2 * t3) * F + (t3 - t2) * k * .6; const q0 = to * Math.pow(smooth(.5, 1.12, 1), 1.3) * 1.15; q = lerp(q0, -hs, smooth(.05, .85, t)) + Math.sin(PI * Math.min(1, t * 1.6)) * .3 * rn; y = Math.pow(Math.sin(PI * Math.pow(t, .82)), 1.15) * h * lerp(.055, .36, rn); }
+  else { const t = (p - D) / (1 - D), k = -S / D * (1 - D), t2 = t * t, t3 = t2 * t; z = (2 * t3 - 3 * t2 + 1) * B + (t3 - 2 * t2 + t) * k + (3 * t2 - 2 * t3) * F + (t3 - t2) * k * .6; const q0 = to * Math.pow(smooth(.5, 1.12, 1), 1.3) * 1.15; q = lerp(q0, -hs, smooth(.05, .85, t)) + Math.sin(PI * Math.min(1, t * 1.6)) * .5 * rn; /* 달릴 때는 뒤꿈치를 엉덩이 쪽으로 차올린 다음 무릎을 앞으로 든다 */ y = Math.pow(Math.sin(PI * Math.pow(t, lerp(.82, .7, rn))), lerp(1.15, .95, rn)) * h * lerp(.075, .5, rn); }
   q *= w; const c = Math.cos(q); if (q > 0) { FH[0] = z * w + .09 * (1 - c); FH[1] = y * w + .09 * Math.sin(q); } else { FH[0] = z * w - .06 * (1 - c); FH[1] = y * w - .06 * Math.sin(q); } FH[2] = q; return FH;
+}
+
+/* ---- 이긴 뒤의 몸짓 ----
+   m.cheer 는 시작하고 지난 시간(초). 음수면 그만큼 기다린다. 값은 m.jo 하나에 담아 다시 쓴다.
+   y 뛰어오른 높이, up 공중에 뜬 정도 0~1, dip 무릎을 굽힌 깊이 */
+const hopAt = (c, a, b) => c > a && c < b ? 4 * (c - a) * (b - c) / ((b - a) * (b - a)) : 0, dipAt = (c, x, w) => { const k = (c - x) / w; return k > -3 && k < 3 ? Math.exp(-k * k) : 0; };
+/** 사람: 웅크렸다가 크게 한 번, 가볍게 한 번 뛴 다음 자랑스럽게 선다 */
+function cheerHuman(m) {
+  const J = m.jo || (m.jo = { y: 0, up: 0, dip: 0, arm: 0, pump: 0, lean: 0 }), c = m.cheer, a = hopAt(c, .3, .82), b = hopAt(c, 1.08, 1.46); J.y = a * .34 + b * .16; J.up = Math.min(1, Math.pow(a, .6) + Math.pow(b, .6) * .7);
+  J.dip = .13 * dipAt(c, .2, .1) + .1 * dipAt(c, .9, .08) + .07 * dipAt(c, 1.54, .09) + (c > 1.7 ? (.5 - .5 * Math.cos((c - 1.7) * 4.2)) * .014 : 0); J.arm = smooth(.16, .44, c); J.pump = dipAt(c, .95, .13) + dipAt(c, 1.56, .13) * .7 + (c > 2 ? Math.max(0, Math.sin((c - 2) * 4.2)) * .22 : 0); J.lean = .22 * dipAt(c, .2, .1) - .09 * smooth(.3, .5, c) + .1 * dipAt(c, .92, .1); return J;
+}
+/** 공룡: 고개를 젖혀 크게 울고, 발을 구르며 몸을 흔든다. 조금씩 쉬었다가 되풀이한다 */
+function cheerDino(m, dt, quad) {
+  const J = m.jo || (m.jo = { y: 0, e: 0, st: 0, rock: 0, dip: 0 }), c = m.cheer, k = c % 4.6, e = smooth(.18, .5, k) * (1 - smooth(1.35, 1.75, k)); J.e = e; J.st = smooth(1.8, 2.05, k) * (1 - smooth(3.3, 3.6, k)); J.rock = Math.sin(c * 7.5) * .05 * J.st * (quad ? .7 : 1); J.dip = .09 * dipAt(k, .14, .12) + .03 * dipAt(k, 1.8, .12); return J;
 }
 
 /** 걸음 계산에 쓰는 사람의 길이: 엉덩이 높이, 허벅지, 정강이, 발목, 몸이 기우는 축 */
@@ -163,16 +177,18 @@ function animate(m, dt, mv = 0, spd = 1) {
   if (m.kind === 'human') {
     const HB = m.K || HK0, h = HB.h, p = strideHuman(m, dt, h), w = m.wk, rn = m.rn, D = m.D, cs = Math.cos((p - .03) * TAU), mid = Math.cos((p - D / 2) * TAU * 2), sd = Math.sin((p - .04) * TAU);
     /* 걸을 때는 한 발로 설 때 가장 높고, 달릴 때는 두 발이 뜬 순간 가장 높다 */
-    const bob = -w * lerp(.034, .078, rn) - .01 + mid * w * lerp(.014, -.036, rn) - A * .05, sway = -sd * w * lerp(.017, .008, rn), hip = cs * w * lerp(.026, .05, rn), yaw = -cs * w * lerp(.085, .2, rn);
-    b.body.p[0] = sway; b.body.p[1] = bob; b.body.r[0] = w * lerp(.045, .2, rn) + (m.ac || 0) + A * .16; b.body.r[1] = yaw; b.body.r[2] = sd * w * lerp(.022, .03, rn);
+    const J = m.cheer > 0 ? cheerHuman(m, dt) : null, bob = -w * lerp(.034, .066, rn) - .01 + mid * w * lerp(.017, -.05, rn) - A * .05 - (J ? J.dip : 0), sway = -sd * w * lerp(.02, .01, rn) + Math.sin(t * .62) * .012 * (1 - w), hip = cs * w * lerp(.026, .055, rn), yaw = -cs * w * lerp(.1, .26, rn);
+    b.body.p[0] = sway; b.body.p[1] = bob; b.body.r[0] = w * lerp(.045, .2, rn) + (m.ac || 0) + A * .16; b.body.r[1] = yaw; b.body.r[2] = sd * w * lerp(.03, .045, rn) + (m.bk || 0);
     for (const q of [0, 1]) { const L = b[q ? 'lR' : 'lL']; L.p[0] = L.b[0] + sway; L.p[1] = L.b[1] + bob; L.p[2] = q ? -hip : hip; }
-    if (!m.sit) for (const q of [0, 1]) { const f = footHuman(p + q * .5, m, h), S = q ? 'R' : 'L', st = (q ? -.05 : .07) * (1 - w) + (a ? (q ? -.18 : .2) * A : 0) + (m.guard ? (q ? -.15 : .17) : 0); solveLeg(b['l' + S], b['k' + S], b['t' + S], h + bob, f[0] + st - (q ? -hip : hip), f[1], HB.a, HB.b, HB.c, -f[2], 1, 0); b['l' + S].r[2] = (q ? .03 - w * .075 : -.03 + w * .075) - sway * 1.2; }
+    if (!m.sit) for (const q of [0, 1]) { const f = footHuman(p + q * .5, m, h), S = q ? 'R' : 'L', st = (q ? -.05 : .07) * (1 - w) * (J ? .5 : 1) + (a ? (q ? -.18 : .2) * A : 0) + (m.guard ? (q ? -.15 : .17) : 0); solveLeg(b['l' + S], b['k' + S], b['t' + S], h + bob, f[0] + st - (q ? -hip : hip), J && J.up ? f[1] - J.up * (q ? .32 : .12) : f[1], HB.a, HB.b, HB.c, J ? J.up * 1.6 - f[2] : -f[2], 1, 0); b['l' + S].r[2] = (q ? .03 - w * .075 : -.03 + w * .075) - sway * 1.2; }
     /* 팔은 같은 쪽 다리와 반대로 흔들린다. 긴 무기를 든 팔은 덜 흔들고 무기의 기울기를 지킨다 */
-    const lg = m.wp === 'spear' || m.wp === 'staff', sw = lerp(.4, .78, rn) * w, sR = sw * (lg ? .35 : 1), fL = Math.max(0, -cs), fR = Math.max(0, cs); b.aL.r[0] = cs * sw - w * .06 + br * .02 + .03; b.aR.r[0] = -cs * sR - w * .04 - br * .02 + .03; const ou = HB.out || 0; b.aL.r[2] = -.12 - ou * .6 - br * .01 + fL * w * .1; b.aR.r[2] = .12 + ou + br * .01 - fR * w * (lg ? 0 : .1); b.aL.r[1] = b.aR.r[1] = 0; /* 머리가 큰 몸은 긴 무기를 바깥으로 세운다 */ b.eR.r[2] = ou && lg ? -(b.aR.r[2] + .17) * (1 - Math.min(1, A * 3)) : 0;
-    b.eL.r[0] = -.2 - w * lerp(.12, 1.2, rn) - fL * w * lerp(.3, .25, rn); b.eR.r[0] = -.24 - w * (lg ? lerp(.15, .75, rn) : lerp(.12, 1.2, rn) + fR * lerp(.3, .25, rn));
-    if (b.wp && m.wr && !a) { const T = b.aR.r[0] + b.eR.r[0] + b.body.r[0]; m.hold = lg ? lerp(-1.5, -.42, rn * w) - T : m.wr[0]; }
+    const lg = m.wp === 'spear' || m.wp === 'staff', sw = lerp(.46, .95, rn) * w, sR = sw * (lg ? .45 : m.wr ? lerp(1, .6, rn) : 1), fL = Math.max(0, -cs), fR = Math.max(0, cs); b.aL.r[0] = cs * sw - w * .06 + br * .02 + .03; b.aR.r[0] = -cs * sR - w * .04 - br * .02 + .03; const ou = HB.out || 0; b.aL.r[2] = -.12 - ou * .6 - br * .01 + fL * w * .1; b.aR.r[2] = .12 + ou + br * .01 - fR * w * (lg ? 0 : .1); b.aL.r[1] = b.aR.r[1] = 0; /* 머리가 큰 몸은 긴 무기를 바깥으로 세운다 */ b.eR.r[2] = ou && lg ? -(b.aR.r[2] + .17) * (1 - Math.min(1, A * 3)) : 0;
+    b.eL.r[0] = -.2 - w * lerp(.14, 1.3, rn) - fL * w * lerp(.32, .3, rn); b.eR.r[0] = -.24 - w * (lg ? lerp(.15, .75, rn) : lerp(.14, m.wr ? .85 : 1.3, rn) + fR * lerp(.32, .25, rn));
+    if (b.wp && m.wr && !a) { const T = b.aR.r[0] + b.eR.r[0] + b.body.r[0]; m.hold = lg ? lerp(-1.5, -.42, rn * w) - T : /* 짧은 무기는 팔이 흔들려도 앞으로 비스듬히 겨눈 채 든다 */ lerp(m.wr[0], -.62 - T, w * .75); }
     for (const q of [0, 1]) { const g = -b[q ? 'lR' : 'lL'].r[0] - .04; b['f' + q].r[0] = -Math.max(0, g) * .85 - rn * w * .05; b['f' + (q + 2)].r[0] = (Math.max(0, -g) * 1.02 + b.body.r[0] + rn * w * .12) * (m.cp ? .55 : 1); }
     b.head.r[0] = -b.body.r[0] * .75 + br * .012 - A * .06 + mid * w * .012; b.head.r[1] = (m.lookY || 0) * .9 + (m.still ? 0 : Math.sin(t * .55) * .14 * (1 - w)) - yaw; b.head.r[2] = Math.sin(t * .4) * .025 * (1 - w) - b.body.r[2] * .8;
+    if (b.pony) { /* 묶은 머리: 달리면 뒤로 날리고, 몸이 떨어질 때 한 박자 늦게 들린다 */ const lag = Math.cos((p - D / 2 - .16) * TAU * 2); b.pony.r[0] = m.pn = lerp(m.pn || 0, w * lerp(.05, .5, rn) + b.body.r[0] * .4 + (J ? J.up * 1.6 : 0), 1 - Math.exp(-dt * 7)); b.pony.r[0] += lag * w * lerp(.05, .2, rn) + br * .015; b.pony.r[2] = Math.sin((p - .14) * TAU) * w * lerp(.08, .17, rn) + Math.sin(t * .9) * .03 * (1 - w) - (m.bk || 0) * 1.6; }
+    if (b.cape) { const lag = Math.cos((p - D / 2 - .2) * TAU * 2); b.cape.r[0] = m.cn = lerp(m.cn || 0, w * lerp(.12, .62, rn) + (J ? J.up * 1.2 : 0), 1 - Math.exp(-dt * 6)); b.cape.r[0] += lag * w * lerp(.03, .1, rn) + br * .02; b.cape.r[2] = Math.sin((p - .16) * TAU) * w * .06 - (m.bk || 0); }
     if ((m.nb -= dt) < 0) { m.nb = rand(2, 5.5); m.bt = .13; } m.bt = Math.max(0, (m.bt || 0) - dt); m.o.bk = m.bt > 0 || dead > .5 ? 1 : 0;
     if (a) { /* 무기마다 다른 공격 자세 */
       const k = a < .4 ? smooth(0, .4, a) : 1, u = smooth(.4, .72, a), P = m.pose || { spear: 'thrust', bow: 'bow', staff: 'cast', flute: 'cast', sling: 'throw', boomerang: 'throw' }[m.wp] || 'slash', rec = 1 - smooth(.82, 1, a);
@@ -182,6 +198,8 @@ function animate(m, dt, mv = 0, spd = 1) {
       if (P === 'cast') { b.aR.r[0] = -2.5 * k + u * 1.05; b.eR.r[0] = -.35; b.aL.r[0] = -1.1 * k - u * .35; b.aL.r[2] = -.45 * k; b.eL.r[0] = -.5; b.body.r[0] = -.14 * k + u * .3; b.body.r[1] = 0; if (b.wp) b.wp.r[0] = -1.38 + 1.1 * k; }
       if (P === 'throw') { b.aR.r[0] = lerp(0, -2.95, k) + u * 2; b.aR.r[2] = .35; b.eR.r[0] = -1.55 * k + u * 1.45; b.aL.r[0] = -1.05 * k; b.eL.r[0] = -.3; b.body.r[1] = (.65 * k - u * 1.15) * rec; }
     } else if (b.wp && m.wr) b.wp.r[0] = m.hold ?? m.wr[0]; if (b.wp && !m.wr) m.wr = [...b.wp.r]; if (!a && b.wp2 && m.wp === 'bow') b.wp2.r[0] = -1.45 - w * .2;
+    if (J) { /* 이긴 기쁨: 손에 든 것을 치켜들고 반대쪽 주먹을 쥔다 */ const k = J.arm, H1 = m.wp === 'bow' ? 'L' : 'R', H2 = H1 === 'R' ? 'L' : 'R', g = H1 === 'R' ? 1 : -1, both = m.wp === 'twin' || !m.wp; b['a' + H1].r[0] = lerp(b['a' + H1].r[0], -2.72 + J.pump * .28, k); b['a' + H1].r[2] = lerp(b['a' + H1].r[2], g * .3, k); b['e' + H1].r[0] = lerp(b['e' + H1].r[0], -.22 - J.pump * .5, k); if (both) { b['a' + H2].r[0] = b['a' + H1].r[0]; b['a' + H2].r[2] = -b['a' + H1].r[2]; b['e' + H2].r[0] = b['e' + H1].r[0]; } else { b['a' + H2].r[0] = lerp(b['a' + H2].r[0], -.35 - J.pump * .3, k); b['a' + H2].r[2] = lerp(b['a' + H2].r[2], -g * .42, k); b['e' + H2].r[0] = lerp(b['e' + H2].r[0], -1.95, k); }
+      if (b.eR) b.eR.r[2] = lerp(b.eR.r[2], 0, k); if (b.wp) b.wp.r[0] = lerp(b.wp.r[0], -1.42 - (b.aR.r[0] + b.eR.r[0] + b.body.r[0]), k); if (b.wp2 && m.wp === 'bow') b.wp2.r[0] = lerp(b.wp2.r[0], -(b.aL.r[0] + b.eL.r[0] + b.body.r[0]), k); b.body.r[0] = J.lean; b.body.r[1] = -g * .16 * k; b.head.r[0] = -.12 * k - J.lean * .6; b.head.r[1] = g * .16 * k; b.head.r[2] = Math.sin(m.cheer * 2.1) * .07 * k; }
     if (m.guard) { b.aL.r[0] = -1.25; b.eL.r[0] = -1.15; b.aR.r[0] = -1.05; b.eR.r[0] = -1.35; b.aL.r[1] = -.3; b.aR.r[1] = .3; b.body.r[0] = .12; }
     if (m.pipe) { b.aR.r[0] = -1.02 + br * .04; b.aL.r[0] = -1.08 - br * .04; b.eR.r[0] = b.eL.r[0] = -1.62; b.aR.r[2] = -.3; b.aL.r[2] = .28; b.head.r[0] = .1; }
     if (!m.sit) { /* 윗몸은 발밑이 아니라 골반을 축으로 기운다 */ const x = b.body.r[0], z = b.body.r[2]; b.body.p[2] = -HB.pv * Math.sin(x); b.body.p[1] += HB.pv * (1 - Math.cos(x)); b.body.p[0] += HB.pv * Math.sin(z); }
@@ -190,15 +208,17 @@ function animate(m, dt, mv = 0, spd = 1) {
     const G = m.legs, h = m.hy, p = stride(m, dt, h), w = m.wk, rn = m.rn, s1 = Math.sin(p * TAU), c2 = Math.cos(p * TAU * 2), quad = m.kind === 'quad';
     if (m.kind === 'flyer') { const gl = smooth(.55, .8, Math.sin(t * .8)) * (1 - A), f = Math.sin(t * 6.2) * (1 - gl * .8), g = Math.sin(t * 6.2 - 1) * (1 - gl * .8); b.wL.r[2] = -f * .52 - .1; b.wR.r[2] = f * .52 + .1; b.tL.r[2] = -g * .5 + .12; b.tR.r[2] = g * .5 - .12; b.body.p[1] = .75 - f * .09 + Math.sin(t * 1.1) * .06; b.body.r[0] = w * .14 - A * .2; b.bL.r[0] = b.bR.r[0] = 1 + br * .05; m.o.ph = t * 2; m.o.amp = .05; }
     else {
-      const bob = -h * (w * lerp(.015, .05, rn) + .008) + (quad ? -c2 * lerp(.008, .035, rn) : Math.cos((p - m.D / 2) * TAU * 2) * lerp(.018, -.032, rn)) * h * w + br * h * .006 * (1 - w); b.body.p[1] = bob; b.body.r[0] = (quad ? c2 * .012 * w * (1 + rn * 2) : w * lerp(.0, .07, rn) + c2 * .01 * w) - A * .14; b.body.r[2] = s1 * .028 * w * (1 - rn * .4); b.body.r[1] = s1 * .035 * w; m.o.ph = p * TAU * (1) + t * .7 * (1 - w); m.o.amp = lerp(.085, .13, w);
-      for (const g of G) { const ph = quad ? p + lerp(g.w, g.r, rn) : p + g.w, f = footAt(ph, m, h), st = (quad ? 0 : (g.w ? -.05 : .06) * h * (1 - w)) + (a && !quad ? (g.w ? -.15 : .18) * h * A : 0); solveLeg(b[g.n], b[g.n + 'k'], b[g.n + 'f'], g.y + bob - Math.sin(b.body.r[0]) * g.z, f[0] + st, f[1], g.a, g.b, g.c, g.rest + f[2] * (quad ? .55 : 1), g.s, g.rest); b[g.n].r[0] -= b.body.r[0]; b[g.n].r[2] = -b.body.r[2]; }
+      const J = m.cheer > 0 ? cheerDino(m, dt, quad) : null, bob = -h * (w * lerp(.015, .05, rn) + .008) + (quad ? -c2 * lerp(.014, .05, rn) : Math.cos((p - m.D / 2) * TAU * 2) * lerp(.03, -.055, rn)) * h * w + br * h * .008 * (1 - w) - (J ? J.dip * h : 0), J1 = J ? J.e : 0; b.body.p[1] = bob; b.body.r[0] = (quad ? Math.sin((p + .06) * TAU * 2) * .02 * w * (1 + rn * 2) : w * lerp(.02, .09, rn) + Math.sin((p - .1) * TAU * 2) * .022 * w) - A * .14 - J1 * (quad ? .13 : .2); /* 디딘 발 쪽으로 무게를 옮기며 뒤뚱거린다 */ b.body.r[2] = s1 * lerp(quad ? .04 : .055, .03, rn) * w + (J ? J.rock : 0); b.body.r[1] = s1 * lerp(.05, .07, rn) * w; m.o.ph = m.tp; m.o.amp = lerp(.085, .15, w);
+      for (const g of G) { const ph = quad ? p + lerp(g.w, g.r, rn) : p + g.w, f = footAt(ph, m, h), sy = J ? Math.max(0, Math.sin(m.cheer * 7.5 + (g.w + (quad && g.n[0] === 'f' ? .5 : 0)) * TAU)) * h * .11 * J.st : 0, st = (quad ? 0 : (g.w ? -.05 : .06) * h * (1 - w)) + (a && !quad ? (g.w ? -.15 : .18) * h * A : 0); solveLeg(b[g.n], b[g.n + 'k'], b[g.n + 'f'], g.y + bob - Math.sin(b.body.r[0]) * g.z, f[0] + st, f[1] + sy, g.a, g.b, g.c, g.rest + f[2] * (quad ? .55 : 1), g.s, g.rest); b[g.n].r[0] -= b.body.r[0]; b[g.n].r[2] = -b.body.r[2]; }
       if (b.aL) { b.aL.r[0] = br * .06 - .1 - s1 * .16 * w - A * .5; b.aR.r[0] = -br * .06 - .1 + s1 * .16 * w - A * .5; }
     }
-    m.lk = lerp(m.lk || 0, w > .5 ? 0 : Math.sin(t * .45) * .32, Math.min(1, dt * 3)); b.head.r[0] = br * .025 - b.body.r[0] * .7 + c2 * .025 * w - A * .3; b.head.r[1] = m.lk - b.body.r[1] * 1.4; b.head.r[2] = -b.body.r[2] * .8; b.jaw.r[0] = .03 + Math.max(0, Math.sin(t * .37 + 1) - .95) * 6 + rn * w * .06 + A * .72 + (m.roar || 0) * .6; if (m.roar) b.head.r[0] -= m.roar * .35;
+    const J = m.cheer > 0 ? m.jo : null, E1 = J ? J.e : 0; if (J) { m.o.ph = m.tp = (m.tp || 0) + dt * 5 * (1 - E1); m.o.amp = .2; if (m.kind === 'flyer') { b.body.p[1] += Math.sin(m.cheer * 3) * .12 + E1 * .25; b.body.r[0] -= E1 * .3; b.body.r[2] = Math.sin(m.cheer * 1.6) * .16; } else if (b.aL) { b.aL.r[0] -= E1 * .7; b.aR.r[0] -= E1 * .7; } }
+    m.lk = lerp(m.lk || 0, w > .5 ? 0 : Math.sin(t * .45) * .32, Math.min(1, dt * 3)); b.head.r[0] = br * .025 - b.body.r[0] * .7 + Math.sin((p - .14) * TAU * 2) * lerp(.05, .035, rn) * w - A * .3 - E1 * .42; b.head.r[1] = m.lk - b.body.r[1] * 1.4; b.head.r[2] = -b.body.r[2] * .8; b.jaw.r[0] = .03 + Math.max(0, Math.sin(t * .37 + 1) - .95) * 6 + rn * w * .06 + A * .72 + (m.roar || 0) * .6 + E1 * .62 + (J ? Math.sin(m.cheer * 9) * .05 * E1 : 0); if (m.roar) b.head.r[0] -= m.roar * .35;
     if (a && quad && m.sk && m.sp.horns) { /* 뿔 공격: 고개를 낮춰 뿔을 겨눈 다음 치켜올린다 */ const dn = smooth(0, .4, a) * (1 - smooth(.46, .68, a)), up = smooth(.46, .68, a) * (1 - smooth(.76, 1, a)); b.head.r[0] += A * .3 + dn * .58 - up * .5; b.jaw.r[0] -= A * .6; }
   }
+  if (m.cheer !== undefined) { m.cheer += dt; b.root.p[1] = m.cheer > 0 && m.jo ? m.jo.y : 0; }
   if (m.hit > 0) { m.hit = Math.max(0, m.hit - dt * 3.2); const k = m.hit; m.o.r = k * 1.2; m.o.g = k * .9; m.o.b = k * .8; b.root.p[2] = -k * .3; b.root.r[0] = -k * .22; } else if (m.o.r) { m.o.r = m.o.g = m.o.b = 0; b.root.p[2] = 0; b.root.r[0] = 0; }
-  b.root.r[2] = dead * 1.45; b.root.p[1] = dead * .2; if (dead && m.kind === 'flyer') b.body.p[1] *= 1 - dead;
+  b.root.r[2] = dead * 1.45; if (dead || m.cheer === undefined) b.root.p[1] = dead * .2; if (dead && m.kind === 'flyer') b.body.p[1] *= 1 - dead;
 }
 
 /* ---- 사람 ---- */

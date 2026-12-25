@@ -306,7 +306,7 @@ function spawnModel(t) {
 const BASE = M4.id();
 /** 모델 그리기. 움직인 거리를 재어 두었다가 걸음에 쓰므로 발이 미끄러지지 않는다. 멀면 가벼운 모형을 쓴다 */
 function drawModel(m, x, y, z, ry, s, shadow = true, lo = false) {
-  if (m.lx !== undefined) { const d = Math.hypot(x - m.lx, z - m.lz) / s, a = Math.abs(angDiff(m.lr, ry)); if (d < 1.2) m.vd = (m.vd || 0) + Math.max(d, a * .3); } m.lx = x; m.lz = z; m.lr = ry;
+  if (m.lx !== undefined) { const d = Math.hypot(x - m.lx, z - m.lz) / s, a = Math.abs(angDiff(m.lr, ry)); if (d < 1.2) m.vd = (m.vd || 0) + Math.max(d, a * .3); } if (m.lr !== undefined) m.tw = (m.tw || 0) + angDiff(m.lr, ry); m.lx = x; m.lz = z; m.lr = ry;
   M4.compose(BASE, x, y, z, m.tilt || 0, ry, 0, s, s, s); const base = m.kind === 'human' ? 5 : 4;
   const go = (n, pm) => { M4.compose(n.m, n.p[0], n.p[1], n.p[2], n.r[0], n.r[1], n.r[2], n.s[0], n.s[1], n.s[2]); M4.mul(n.w, pm, n.m); const q = lo ? n.lo : n.mesh; if (q) { R.draw(q, n.w, m.o, n.kind || base, shadow); R.items[R.n - 1].bend = n.bend; } for (const k of n.kids) go(k, n.w); };
   go(m.root, BASE);
