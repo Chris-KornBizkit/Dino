@@ -1,15 +1,16 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
 //   app     휴대폰 앱의 뒤로 가기와 고화질 설정이 안전하게 켜지고 꺼지는지
 //   ui      한 번 눌러 공격, 상대 바꾸기, 약으로 회복, 좋은 장비, 지도 이동
+//   sound   지역·전투·우두머리마다 다른 곡이 실제로 재생되는지
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -53,6 +54,14 @@ const T = {
     const q = await p.evaluate(() => { const t = Battle.E().find(u => u !== UI.sel), a = R.project(t.pos[0], t.pos[1] + .7 * t.sc, t.pos[2], {}); return { x: a.x, y: a.y, n: Battle.units.indexOf(t) }; }); await p.touchscreen.tap(q.x, q.y); ok(await p.evaluate(n => UI.sel === Battle.units[n], q.n), '적을 누르면 상대가 바뀜');
     ok(await p.evaluate(() => { const W = innerWidth; return Battle.E().concat(Battle.A()).every(u => { const a = R.project(u.pos[0], u.pos[1] + .5, u.pos[2], {}); return a.x > 0 && a.x < W; }); }), '싸우는 이들이 모두 화면 안에 있음');
     await p.click('#cmd .atk'); ok(await p.evaluate(() => !UI.cmdDone), '공격은 한 번만 누르면 됨'); await step(60); ok(await p.evaluate(n => Battle.units.filter(u => u.foe).every((u, i) => u === Battle.units[n] || u.hp === 900), q.n), '고른 상대만 맞음'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
+  },
+  async sound() {
+    const g = await open(), { p } = g, seen = new Set(), playing = async k => { const y = await p.waitForFunction(k => { const c = Snd.cur; return c && c.k === k && c.src.length && c.buf.duration >= c.len - .05 && c.len > 40; }, k, { timeout: 15000, polling: 100 }).then(() => true, () => false); if (y) seen.add(k); return y; };
+    await p.mouse.click(200, 300); await p.evaluate(() => Snd.start()); ok(await playing('title'), '제목 곡'); await p.evaluate(() => { Game.p = Game.fresh(1, 't'); Game.p.lv = 40; Game.p.stats.talk = 1; UI.show('#title', false); });
+    for (const [z, n] of [['village', '우르하라'], ['field', '들판'], ['mount', '산지'], ['snow', '설원']]) {
+      await p.evaluate(z => { World.load(z); Game.enter(z, ZONES[z].spawn); }, z); ok(await playing(z), n + ' 곡'); if (z === 'village') continue;
+      ok(await p.waitForFunction(z => Snd.bufs.has('b_' + z), z, { timeout: 15000 }).then(() => true, () => false), n + ' 전투 곡을 미리 읽어 둠'); for (const lord of [false, true]) { await p.evaluate(([z, lord]) => { Game.healAll(); Game.startBattle(lord ? { sp: World.Z.lord.sp, lv: 9, lord: { i: 0, ...World.Z.lord } } : { sp: SP.find(s => s.z === z).id, lv: 3 }); }, [z, lord]); ok(await playing((lord ? 'l_' : 'b_') + z), `${n} ${lord ? '우두머리' : '전투'} 곡`); await quit(p); await p.evaluate(() => { Snd.mood = World.id; }); }
+    } ok(seen.size === 11, '모두 다른 곡', `(${seen.size}곡)`); ok(await p.evaluate(() => Snd.bufs.size <= 5), '읽어 둔 곡이 쌓이지 않음'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
   },
   async save() {
     const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save));

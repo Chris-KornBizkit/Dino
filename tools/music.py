@@ -1,5 +1,5 @@
-"""달깃 연대기 음악·효과음 제작기. 모든 악기 소리를 직접 합성하고 모든 곡은 이 게임을 위해 새로 썼다.
-사용: python3 tools/music.py  →  www/audio/*.js"""
+"""다이노 에이지 악기 합성과 효과음 제작기. 모든 악기 소리를 직접 합성한다. 배경 음악은 score.py 에서 만든다.
+사용: python tools/music.py  →  www/audio/sfx.js"""
 import numpy as np, subprocess, base64, sys, pathlib, tempfile, os
 from scipy.signal import lfilter, butter, fftconvolve, sosfilt
 SR = 44100; rng = np.random.default_rng(7); OUT = pathlib.Path(__file__).parent.parent / 'www/audio'; OUT.mkdir(exist_ok=True)
@@ -13,7 +13,7 @@ def env(n, a, r, s=1.0):
 def pluck(m, d, br=.5, damp=.9965):                       # 하프·류트: 현 진동 모델
     f = hz(m); P = SR / f; N = int(P); n = int((d + 1.4) * SR); ex = np.zeros(int(n * 1.02)); b = rng.uniform(-1, 1, N); b = lp(b, 900 + br * 7000, 1); b -= b.mean(); ex[:N] = b; k = int(N * .22); ex[k:k + N] -= b * .8
     g = damp ** (110 / f * 2 if f > 110 else 1); a = np.zeros(N + 2); a[0] = 1; a[N] = -g * .5; a[N + 1] = -g * .5; y = lfilter([1], a, ex)
-    y = np.interp(np.arange(n) * f * (N + .5) / SR, np.arange(len(y)), y, right=0); body = bp(y, 180, 420) * .5 + bp(y, 700, 1300) * .25; y = y + body; y *= np.exp(-T(n / SR)[:n] * (.5 + f / 900)); y[-2000:] *= np.linspace(1, 0, 2000); return y / (np.abs(y).max() + 1e-9)
+    y = np.interp(np.arange(n) * f * (N + .5) / SR, np.arange(len(y)), y, right=0); body = bp(y, 180, 420) * .5 + bp(y, 700, 1300) * .25; y = y + body; y *= np.exp(-np.arange(n) / SR * (.5 + f / 900)); y[-2000:] *= np.linspace(1, 0, 2000); return y / (np.abs(y).max() + 1e-9)
 def harm(m, d, amps, a, r, vib=.004, vf=5.2, dl=.3, det=0., scoop=0.):   # 배음 합성 기본
     t = T(d + r); v = vib * np.clip((t - dl) / .5, 0, 1) * np.sin(2 * np.pi * vf * t + rng.uniform(0, 6)); drift = np.interp(t, np.linspace(0, d + r, 9), rng.normal(0, .0012, 9)); f = hz(m) * (1 + v + drift + det - scoop * np.exp(-t * 18)); ph = 2 * np.pi * np.cumsum(f) / SR; y = np.zeros(len(t))
     for i, A in enumerate(amps, 1):
@@ -74,80 +74,6 @@ def name(n):
     return p + 12 * (int(n[i:]) + 1)
 def ch(s): return [name(x) for x in s.split()]
 
-def village():
-    m = Mix(78, 96); A = ['D3 A3 D4 F#4', 'B2 F#3 B3 D4', 'G2 D3 B3 D4', 'A2 E3 A3 C#4', 'D3 A3 D4 F#4', 'F#2 C#3 A3 C#4', 'G2 D3 G3 B3', 'A2 E3 G3 C#4']; Bb = ['B2 F#3 B3 D4', 'G2 D3 G3 B3', 'D3 A3 D4 F#4', 'A2 E3 A3 C#4', 'E3 B3 E4 G4', 'G2 D3 B3 E4', 'A2 E3 A3 D4', 'A2 E3 A3 C#4']; prog = A + A + Bb
-    for i, c in enumerate(prog):
-        n = ch(c); b = i * 4; pat = [0, 1, 2, 3, 2, 1, 2, 3] if i % 2 == 0 else [0, 2, 1, 3, 2, 3, 1, 2]
-        for k, x in enumerate(pat): m.add(pluck(n[x] + (12 if k in (3, 7) and i >= 8 else 0), 1.2, .42), b + k * .5, .23 * (1.15 if k == 0 else .82), -.35 + .12 * x, .45)
-        for x in n[1:]: m.add(strings(x, 4 * m.b, .25, .9, 1.3), b, .15 if i >= 4 else .08, 0, .6)
-        m.add(pluck(n[0] - 0, 2.4, .15, .998), b, .3, 0, .25)
-        if i >= 8:
-            m.add(frame(.6), b, .22, .2, .4); m.add(frame(.35), b + 2.5, .2, .25, .4)
-            for k in range(8): m.add(shaker(.5 if k % 2 else .8), b + k * .5, .06, .4, .3)
-    m.mel(flute, 'r:2 A4:1 B4:.5 D5:.5 F#5:2.5 E5:.5 D5:1 B4:2 D5:1 B4:1 A4:3.5 r:.5 r:1 A4:.5 B4:.5 D5:1 E5:1 F#5:1.5 G5:.5 A5:1 F#5:1 E5:2 D5:1 B4:1 A4:3 r:1', 0, 0, .25, .1, .7)
-    m.mel(flute, 'D5:1.5 E5:.5 F#5:1 A5:1 B5:1.5 A5:.5 F#5:2 G5:1 F#5:.5 E5:.5 D5:1 B4:1 C#5:2.5 E5:.5 D5:1 F#5:1.5 E5:.5 D5:1 A4:1 C#5:1.5 D5:.5 E5:2 D5:1.5 B4:.5 G4:1 B4:1 A4:3.5 r:.5', 32, 0, .25, .1, .7)
-    m.mel(lambda x, d: strings(x, d, .6, .12, .4, 5), 'F#5:3 E5:.5 D5:.5 D5:2 B4:2 A4:2 D5:1 F#5:1 E5:4 G5:3 F#5:.5 E5:.5 E5:2 D5:1 B4:1 D5:2 E5:1 F#5:1 E5:4', 64, -12, .28, -.2, .6)
-    m.mel(flute, 'r:4 r:2 D5:.5 E5:.5 G5:1 F#5:4 r:4 B5:2 G5:2 r:2 E5:1 G5:1 A5:4 r:4', 64, 0, .17, .3, .8)
-    for i in range(24):
-        if i % 4 == 3: m.add(kal(ch(prog[i])[3] + 12), i * 4 + 1.5, .13, .5, .6); m.add(kal(ch(prog[i])[2] + 12), i * 4 + 2, .11, .55, .6)
-    return m, m.done(2.6, 1.0)
-def field():
-    m = Mix(104, 128); A = ['G2 D3 B3 D4', 'G2 D3 A3 D4', 'E2 B2 G3 B3', 'C3 G3 C4 E4', 'G2 D3 B3 D4', 'D3 A3 D4 F#4', 'C3 G3 E4 G4', 'D3 A3 D4 F#4']; Bb = ['E2 B2 G3 B3', 'C3 G3 C4 E4', 'G2 D3 B3 D4', 'D3 A3 F#4 A4', 'A2 E3 C4 E4', 'C3 G3 C4 E4', 'D3 A3 D4 G4', 'D3 A3 D4 F#4']; prog = A + A + Bb + A
-    for i, c in enumerate(prog):
-        n = ch(c); b = i * 4
-        for k in range(8): x = n[[1, 2, 3, 2, 1, 3, 2, 3][k]]; m.add(pluck(x + 12 * (k in (5,)), .7, .6), b + k * .5, .17 * (1.2 if k % 4 == 0 else .8), .35, .3)
-        if i >= 4:
-            for k in (0, .75, 1.5, 2, 2.75, 3.5): m.add(stacc(n[1] if k % 2 else n[2], .13), b + k, .19, -.3, .35)
-        for x in n[1:]: m.add(strings(x, 4 * m.b, .4, .5, .9), b, .15, 0, .5)
-        m.add(strings(n[0], 4 * m.b, .5, .1, .5, 4), b, .24, 0, .25); m.add(pluck(n[0], 1.2, .2), b, .28, 0, .2); m.add(pluck(n[0] + 7, .8, .2), b + 2.5, .16, 0, .2)
-        if i >= 8:
-            m.add(taiko(.55, 58), b, .34, 0, .35); m.add(frame(.8), b + 1.5, .2, .2); m.add(taiko(.35, 66), b + 2, .28, 0, .35); m.add(frame(.6), b + 3, .2, .2); m.add(frame(.45), b + 3.5, .2, -.2)
-        for k in range(16): m.add(shaker([.9, .35, .6, .35][k % 4], .06), b + k * .25, .05, -.45, .2)
-    m.mel(flute, 'r:2 D5:1 G5:1 B5:2.5 A5:.5 G5:1 A5:1.5 G5:.5 E5:2 G5:3 E5:.5 D5:.5 D5:1 G4:1 B4:1 D5:1 F#5:1.5 E5:.5 D5:2 E5:1.5 G5:.5 A5:1 B5:1 A5:3.5 r:.5', 14 * 0 + 0, 0, .23, .15, .6)
-    s = 'D5:1.5 E5:.5 G5:1 B5:1 A5:1.5 G5:.5 D5:2 E5:1.5 G5:.5 A5:1 B5:1 G5:3 r:1 D5:1.5 E5:.5 G5:1 D6:1 A5:2.5 F#5:.5 A5:1 G5:1.5 E5:.5 G5:1 C6:1 A5:3.5 r:.5'
-    m.mel(horn, s, 32, -12, .24, -.15, .6); m.mel(lambda x, d: strings(x, d, .7, .1, .3, 5), s, 32, 0, .16, .15, .5)
-    m.mel(flute, 'B5:2 A5:1 G5:1 E5:2.5 G5:.5 A5:1 B5:3 A5:.5 G5:.5 F#5:4 C6:2 B5:1 A5:1 G5:2 E5:1 G5:1 A5:2 G5:2 F#5:3 r:1', 64, 0, .22, .15, .7); m.mel(horn, 'E4:4 E4:4 D4:4 D4:4 C4:4 E4:4 D4:4 D4:4', 64, 0, .16, -.3, .6)
-    m.mel(horn, s, 96, -12, .27, -.15, .6); m.mel(lambda x, d: strings(x, d, .85, .08, .3, 6), s, 96, 0, .24, .1, .5); m.mel(flute, s, 96, 12 * 0, .1, .3, .6)
-    return m, m.done(2.1, .85)
-def mount():
-    m = Mix(88, 96); prog = ['E2 B2 E3 G3', 'E2 B2 E3 F#3', 'C2 G2 E3 G3', 'D2 A2 D3 F#3', 'E2 B2 E3 G3', 'G2 D3 G3 B3', 'A2 E3 A3 C4', 'B2 F#3 A3 B3'] * 3
-    for i, c in enumerate(prog):
-        n = ch(c); b = i * 4
-        for x in n: m.add(strings(x, 4 * m.b, .3, .8, 1.2), b, .17, 0, .5)
-        for v, k in ((.95, 0), (.4, .75), (.55, 1.5), (.75, 2.5), (.4, 3.25), (.5, 3.5)): m.add(taiko(v, 47 if v > .6 else 60), b + k, .42, rng.uniform(-.2, .2), .5)
-        for k in (.5, 1, 2, 3): m.add(clack(.5), b + k, .07, .5, .5)
-        for k, x in enumerate([0, 2, 3, 2, 0, 3, 2, 3]): m.add(pluck(n[x] + 12, .8, .75, .994), b + k * .5, .13, -.4, .4)
-        if i >= 8: m.add(choir(n[2] + 12, 4 * m.b), b, .15, 0, .8); m.add(choir(n[3] + 12, 4 * m.b), b, .12, 0, .8)
-    s = 'E4:3 G4:1 F#4:2 D4:1 E4:1 G4:1.5 A4:.5 B4:2 A4:3 r:1 E4:1.5 F#4:.5 G4:2 B4:2 A4:1 G4:1 E4:1 G4:1 A4:2 F#4:3 r:1'
-    m.mel(horn, s, 0, 0, .28, -.1, .7); m.mel(flute, 'B5:1.5 A5:.25 G5:.25 F#5:1 E5:1 r:1 A5:.5 B5:.5 D6:2 B5:1 G5:1 E5:2 F#5:3.5 r:.5 E5:1 G5:.5 A5:.5 B5:2 D6:1.5 B5:.5 A5:1 G5:1 A5:1.5 G5:.5 E5:2 D#5:3 r:1', 32, 0, .22, .25, .8); m.mel(horn, s, 64, 0, .27, -.2, .7); m.mel(lambda x, d: strings(x, d, .8, .1, .3, 6), s, 64, 12, .2, .1, .6)
-    return m, m.done(3.1, 1.0)
-def snow():
-    m = Mix(66, 80); prog = ['B2 F#3 D4 F#4', 'G2 D3 B3 F#4', 'D3 A3 D4 F#4', 'A2 E3 C#4 E4', 'B2 F#3 D4 F#4', 'G2 D3 B3 D4', 'E3 B3 E4 G4', 'F#2 C#3 A3 C#4', 'G2 D3 B3 D4', 'A2 E3 A3 C#4'] * 2
-    for i, c in enumerate(prog):
-        n = ch(c); b = i * 4
-        for x in n: m.add(strings(x, 4 * m.b, .15, 1.3, 1.8), b, .15, 0, .8)
-        m.add(choir(n[2], 4 * m.b), b, .16, 0, 1); m.add(choir(n[3], 4 * m.b), b, .13, 0, 1); m.add(pluck(n[0], 3, .1, .998), b, .26, 0, .5)
-        for k, x in enumerate([1, 3, 2, 3, 1, 2, 3, 2]): m.add(kal(n[x] + 12), b + k * .5, .12 * rng.uniform(.6, 1.1), rng.uniform(-.5, .5), .9)
-        if i % 2 == 0: m.add(bell(n[3] + 12), b + .02, .13, .4, 1); m.add(bell(n[2] + 24), b + 2.5, .06, -.4, 1)
-    m.mel(flute, 'r:4 F#5:2 D5:1 E5:1 F#5:3 A5:1 E5:4 D5:1.5 E5:.5 F#5:1 B5:1 A5:1 F#5:1 D5:2 E5:2 G5:1 E5:1 C#5:4 D5:1 E5:1 G5:1 F#5:1 E5:3.5 r:.5', 0, 0, .21, .1, 1.); m.mel(lambda x, d: strings(x, d, .5, .25, .7, 5), 'B4:3 C#5:1 D5:2 B4:2 A4:2 F#4:1 A4:1 E4:4 B4:2 D5:1 F#5:1 D5:4 E5:2 G5:2 F#5:3 E5:1 D5:4 C#5:4', 40, -12, .3, -.15, .8); m.mel(flute, 'r:8 F#5:3 A5:1 C#6:3 r:1 B5:4 r:4 G5:2 B5:2 A5:4 r:4 E5:3 r:1', 40, 0, .15, .3, 1.)
-    return m, m.done(4.2, 1.25, 6000)
-def battle():
-    m = Mix(140, 128); A = ['D2 A2 D3 F3', 'D2 A2 D3 F3', 'Bb1 F2 Bb2 D3', 'C2 G2 C3 E3']; Bb = ['G1 D2 G2 Bb2', 'A1 E2 A2 C#3', 'D2 A2 D3 F3', 'D2 A2 D3 F3']; prog = A * 2 + A * 2 + Bb * 2 + A * 2
-    for i, c in enumerate(prog):
-        n = ch(c); b = i * 4
-        for k in range(8): x = [0, 2, 3, 2, 0, 3, 2, 3][k]; m.add(stacc(n[x] + 12, .1, .95), b + k * .5, .3 * (1.2 if k in (0, 3, 6) else .8), -.25, .3); 
-        if i >= 8:
-            for k in (0, 1.5, 3): m.add(stacc(n[3] + 24, .12, .95), b + k, .15, .35, .35)
-        for x in n[1:]: m.add(strings(x + 12, 4 * m.b, .6, .15, .4), b, .1, 0, .4)
-        for k in (0, 1.5, 2.5): m.add(strings(n[0] + 12, .35, .9, .01, .15, 4), b + k, .26, 0, .15)
-        for v, k in ((1., 0), (.5, .5), (.7, 1.5), (.95, 2), (.45, 2.5), (.75, 3), (.5, 3.5)): m.add(taiko(v, 50 if v > .8 else 66, .8), b + k, .42, rng.uniform(-.25, .25), .3)
-        for k in range(16): m.add(shaker([.9, .3, .6, .4][k % 4], .05), b + k * .25, .06, .4, .15)
-        if i % 4 == 3: [m.add(taiko(.45 + k * .07, 74), b + 2 + k * .25, .36, -.3 + k * .08, .3) for k in range(8)]
-        if i >= 16 and i < 24: m.add(choir(n[3] + 24, 4 * m.b), b, .19, 0, .7)
-    s = 'D4:1.5 F4:.5 A4:2 G4:1 F4:.5 E4:.5 D4:2 F4:1.5 G4:.5 Bb4:1 A4:1 G4:3 r:1 D4:1.5 F4:.5 A4:1 D5:1 C5:1 A4:1 F4:2 Bb4:1.5 A4:.5 G4:1 F4:1 E4:1.5 G4:.5 A4:2'
-    m.mel(horn, s, 32, 0, .33, -.1, .45, v=.95); m.mel(lambda x, d: strings(x, d, .9, .04, .2, 6), s, 32, 12, .19, .2, .4); m.mel(lambda x, d: strings(x, d, .9, .06, .25, 6), 'Bb4:2 A4:1 G4:1 A4:3 G4:.5 A4:.5 F4:2 E4:1 D4:1 D4:3 r:1 G4:1.5 A4:.5 Bb4:1 D5:1 C#5:2 E5:2 D5:4 A4:3 r:1', 64, 12, .24, .1, .5); m.mel(horn, s, 96, 0, .36, -.1, .45, v=1.); m.mel(lambda x, d: strings(x, d, 1., .04, .2, 6), s, 96, 12, .25, .2, .4)
-    return m, m.done(1.6, .7)
-
 def enc(y, br, f):
     f = os.path.join(tempfile.gettempdir(), 'moonfeather_' + os.path.basename(f))
     p = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', str(y.shape[0]), '-i', '-', '-c:a', 'libmp3lame', '-b:a', br, f], input=(np.clip(y, -1, 1).T * 32767).astype('<i2').tobytes()); assert p.returncode == 0; return base64.b64encode(open(f, 'rb').read()).decode()
@@ -175,8 +101,4 @@ def sfx():
         y = y / (np.abs(y).max() + 1e-9) * {'tap': .3, 'step': .16, 'stomp': .4, 'growl': .5, 'chirp': .4}.get(k, .85); y[-800:] *= np.linspace(1, 0, 800); idx[k] = [round(pos, 4), round(len(y) / SR, 4)]; g = np.zeros(int(.08 * SR)); out += [y, g]; pos += (len(y) + len(g)) / SR
     return np.concatenate(out)[None], idx
 if __name__ == '__main__':
-    import json; pick = sys.argv[1:] or ['village', 'field', 'mount', 'snow', 'battle', 'sfx']
-    for k in pick:
-        if k == 'sfx': y, idx = sfx(); (OUT / 'sfx.js').write_text(f"AUD.idx={json.dumps(idx)};AUD.sfx='{enc(y, '96k', 'sfx.mp3')}';\n")
-        else: m, y = globals()[k](); (OUT / f'{k}.js').write_text(f"AUD.len_{k}={m.len:.6f};AUD.{k}='{enc(y, '112k', f'{k}.mp3')}';\n")
-        rms = np.sqrt((y ** 2).mean()); print(k, f'{y.shape[1] / SR:.1f}s rms {rms:.3f} peak {np.abs(y).max():.2f}', (OUT / f'{k}.js').stat().st_size // 1024, 'KB', flush=True)
+    import json; y, idx = sfx(); (OUT / 'sfx.js').write_text(f"AUD.idx={json.dumps(idx)};AUD.sfx='{enc(y, '96k', 'sfx.mp3')}';\n"); print('sfx', f'{y.shape[1] / SR:.1f}s')

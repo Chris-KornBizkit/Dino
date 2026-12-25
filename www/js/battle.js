@@ -24,7 +24,7 @@ const Battle = {
     /* 세로 화면에서는 좌우를 좁히고 앞뒤로 엇갈려 세워 모두 화면에 들어오게 한다 */
     const tall = R.W < R.H, lay = (a, z, dir) => a.forEach((u, i) => { const x = (i - (a.length - 1) / 2) * (tall ? 1.3 : 1.7); u.home = [x, 0, z + (i % 2 ? (tall ? 1.9 : 1.1) : -.45) * dir]; u.pos = [...u.home]; u.ry = dir > 0 ? PI : 0; u.ct = rand(20) + 1000 / (12 + u.st.spd); });
     if (lord) { E.splice(1, 0, E.shift()); } lay(A, 2.5, 1); lay(E, -2.3, -1); this.units = [...A, ...E]; for (const u of this.units) u.pos[1] = arenaH(u.home[0], u.home[2]);
-    for (const u of E) { p.dex[u.sp] = Math.max(p.dex[u.sp] || 0, 1); } UI.battleOpen(this); Snd.mood = 'battle'; Snd.play('start'); this.tween(1, q => { for (const u of E) u.m.roar = Math.sin(q * PI) * .8; });
+    for (const u of E) { p.dex[u.sp] = Math.max(p.dex[u.sp] || 0, 1); } UI.battleOpen(this); Snd.mood = (lord ? 'l_' : 'b_') + World.id; Snd.play('start'); this.tween(1, q => { for (const u of E) u.m.roar = Math.sin(q * PI) * .8; });
     this.run().catch(e => { console.error('[battle]', e); this.finish('flee'); });
   },
   alive(foe) { return this.units.filter(u => u.foe === foe && u.hp > 0 || !u.foe && !foe && u.hp > 0); },
