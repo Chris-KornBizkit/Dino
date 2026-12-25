@@ -4,7 +4,7 @@
    뼈 이름·길이·동작은 models.js 의 것을 그대로 쓰므로 animate() 는 바뀌지 않는다.
    껍질 뽑기는 오래 걸리므로 function* 로 만들어 화면이 멈추지 않게 조금씩 나누어 돌린다.
    fine: 껍질의 거칠기. 1 이면 가장 촘촘하다 */
-const Skin = { on: !/[?&]body=0/.test(location.search), fine: HQ.on ? 1 : 1.8, make: {}, tpl: new Map(), MAXB: 16, ms: 0, due: Infinity, run: 0, ready: false, slice: 0 };
+const Skin = { on: !/[?&]body=0/.test(location.search), fine: HQ.on ? 1 : 1.8, make: {}, tpl: new Map(), MAXB: 16, ms: 0, due: Infinity, run: 0, ready: false, slice: 0, toon: !HQ.on && /[?&]toon=1/.test(location.search) };
 
 /* ---- 거리 함수로 만드는 몸 ---- */
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
@@ -27,7 +27,7 @@ class Flesh {
   /** 가까운 조각만 추린 목록 */
   near(c, r, from = this.g) { const o = []; for (const g of from) { const s = g.segs.filter(q => { const x = q.c[0] - c[0], y = q.c[1] - c[1], z = q.c[2] - c[2], e = r + q.R; return x * x + y * y + z * z < e * e; }); if (s.length) o.push({ k: g.k, cut: g.cut, segs: s }); } return o; }
   dist(L, x, y, z) {
-    let d = 1; for (const g of L) { let e = 1; for (const s of g.segs) e = smin(e, Flesh.seg(s, x, y, z), .012); const c = g.cut; if (c) e = -smin(-e, -(c[0] * x + c[1] * y + c[2] * z - c[3]), .014); d = smin(d, e, g.k); }
+    let d = 1; for (const g of L) { let e = 1; for (const s of g.segs) e = smin(e, Flesh.seg(s, x, y, z), .012); const c = g.cut; if (c) e = -smin(-e, -(c.call ? c(x, y, z) : c[0] * x + c[1] * y + c[2] * z - c[3]), .014); d = smin(d, e, g.k); }
     for (const s of this.sub) { const q = Math.hypot(x - s.p[0], y - s.p[1], z - s.p[2]) - s.r; if (q < .05) d = -smin(-d, q, s.k); } return d;
   }
   /** 표면 뽑기: 표면 근처 칸만 계산하고, 칸마다 점 하나를 두어 이웃과 잇는다 */
@@ -151,7 +151,7 @@ Skin.make[5] = function* (B, L, bones, sp) {
 Skin.build = function* (id) {
   const T = dinoTemplate(id), quad = SP[id].b === 'quad', B = {}, bones = { body: 0 }, go = (n, pm) => { const r = [0, 0, 0], s = n.name === 'head' ? T.hs : 1; if (n.name === 'jaw') r[0] = .5; if (n.name === 'aL' || n.name === 'aR') r[0] = -.1; const l = T.legs.find(q => q.n === n.name.slice(0, 2)); if (l && Skin.pose[n.name]) r[0] = Skin.pose[n.name]; const w = M4.mul(M4.id(), pm, M4.compose(M4.id(), ...n.p, ...r, s, s, s)); B[n.name] = w; if (n.name !== 'root' && !(n.name in bones)) bones[n.name] = Object.keys(bones).length; for (const k of n.kids) go(k, w); if (l && n.name === l.n + 'f' && !quad) { const p = [0, -l.c * Math.cos(l.rest), l.c * Math.sin(l.rest)]; B[l.n + 't'] = M4.mul(M4.id(), w, M4.compose(M4.id(), ...p, 0, 0, 0, 1, 1, 1)); bones[l.n + 't'] = Object.keys(bones).length; } };
   Skin.pose = {}; for (const l of T.legs) { const o = [0, 1, 2].map(() => ({ r: [0, 0, 0] })); solveLeg(...o, l.y, 0, 0, l.a, l.b, l.c, l.rest, l.s, l.rest); Skin.pose[l.n] = o[0].r[0]; Skin.pose[l.n + 'k'] = o[1].r[0]; Skin.pose[l.n + 'f'] = o[2].r[0]; }
-  go(T, M4.id()); const inv = Object.entries(bones).map(([n]) => Skin.inv(B[n])), Bj = M4.mul(M4.id(), B.jaw, M4.compose(M4.id(), 0, 0, 0, -.055, 0, 0, 1, 1, 1)), mk = function* (q) { const g = Skin.make[id](B, T.legs, bones, SP[id]); for (;;) { const o = Geo.q; let r; Geo.q = q; try { r = g.next(); } finally { Geo.q = o; } if (r.done) { const M = yield* Skin.mesh(r.value, bones); return M; }; yield; } }; B.jaw = Bj;
+  go(T, M4.id()); const inv = Object.entries(bones).map(([n]) => Skin.inv(B[n])), Bj = M4.mul(M4.id(), B.jaw, M4.compose(M4.id(), 0, 0, 0, Skin.toon ? .13 : -.055, 0, 0, 1, 1, 1)), mk = function* (q) { const g = Skin.make[id](B, T.legs, bones, SP[id]); for (;;) { const o = Geo.q; let r; Geo.q = q; try { r = g.next(); } finally { Geo.q = o; } if (r.done) { const M = yield* Skin.mesh(r.value, bones); return M; }; yield; } }; B.jaw = Bj;
   const hi = yield* mk(1); yield; const lo = yield* mk(.5); hi.lo = lo; /* 그림자는 가벼운 껍질로 그린다 */ return { hi, lo, bones: Object.keys(bones), inv, toe: !quad };
 };
 /** 새 몸을 쓰는 종인가. 벨로키랍토르(5)는 아직 고화질 전투에서만 쓴다 */
@@ -163,12 +163,14 @@ Skin.prepare = function () {
 };
 /** 회전·이동·고른 배율만 있는 행렬의 역행렬 */
 Skin.inv = m => { const s = 1 / (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]), o = M4.id(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 4 + j] = m[j * 4 + i] * s; for (let j = 0; j < 3; j++) o[12 + j] = -(o[j] * m[12] + o[4 + j] * m[13] + o[8 + j] * m[14]); return o; };
-Skin.mesh = function* ({ S, X, seat }, bones) {
+Skin.mesh = function* ({ S, X, seat, toon }, bones) {
   const gl = R.gl, nS = S.P.length; let n = nS; for (const b in X) n += X[b].d.length / 10; const D = new Float32Array(n * 10), A = new Uint8Array(n * 8), I = new Uint32Array(S.Q.length * 6 + n - nS); let o = 0, i = 0;
   for (let v = 0; v < nS; v++) { if (!(v & 255) && performance.now() > Skin.due) yield; D.set(S.P[v], v * 10); D.set(S.N[v], v * 10 + 3); D.set(S.C[v], v * 10 + 6); const w = S.W[v], t = [...w.keys()].filter(b => b && w[b] > .004).sort((a, b) => w[b] - w[a]).slice(0, 3), z = [w[0], ...t.map(b => w[b])], s = z.reduce((a, b) => a + b, 0) || 1; let left = 255; for (let q = 1; q < 4; q++) { A[v * 8 + q] = t[q - 1] || 0; const e = Math.round((z[q] || 0) / s * 255); A[v * 8 + 4 + q] = e; left -= e; } if (left < 0) { A[v * 8 + 5] += left; left = 0; } A[v * 8 + 4] = left; }
   for (const [a, b, c, d] of S.Q) { I.set([a, b, c, a, c, d], i); i += 6; } o = nS;
   for (const b in X) { const d = X[b].d, c = d.length / 10; D.set(d, o * 10); for (let v = 0; v < c; v++) { const q = (o + v) * 8; if (b === 'body') A[q + 4] = 255; else { A[q + 1] = bones[b]; A[q + 5] = 255; } I[i++] = o + v; } o += c; }
-  yield; const m = R.mesh(D); gl.bindVertexArray(m.a); const b = gl.createBuffer(), e = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, A, gl.STATIC_DRAW); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 8, 0); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 8, 4); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null); m.x = I.length; m.seat = seat; return m;
+  /* 테두리는 뒷면만 그려 만들므로 모든 면의 방향을 바깥으로 맞춘다 */
+  if (toon) for (let t = 0; t < I.length; t += 3) { const a = I[t] * 10, b = I[t + 1] * 10, c = I[t + 2] * 10, u = [0, 1, 2].map(k => D[b + k] - D[a + k]), v = [0, 1, 2].map(k => D[c + k] - D[a + k]), x = vcross(u, v); if (x[0] * (D[a + 3] + D[b + 3] + D[c + 3]) + x[1] * (D[a + 4] + D[b + 4] + D[c + 4]) + x[2] * (D[a + 5] + D[b + 5] + D[c + 5]) < 0) { const w = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = w; } if (!(t % 3072) && performance.now() > Skin.due) yield; }
+  yield; const m = R.mesh(D); gl.bindVertexArray(m.a); const b = gl.createBuffer(), e = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, A, gl.STATIC_DRAW); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 8, 0); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 8, 4); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null); m.x = I.length; m.seat = seat; if (toon) m.toon = new Float32Array(toon.flatMap(c => [...C(c)])); return m;
 };
 
 if (Skin.on) {
@@ -176,14 +178,22 @@ if (Skin.on) {
   const prog = R.prog, cut = (s, a, b) => { if (!s.includes(a)) throw new Error('셰이더에서 끼울 자리를 찾지 못함: ' + a); return s.replace(a, b); };
   R.prog = function (v, f) {
     const v0 = v, f0 = f; if (!Skin.on) return prog.call(this, v, f);
-    if (v === VS || v === DVS) { v = cut(v, 'uniform highp mat4 M;', `layout(location=3)in vec4 bi;layout(location=4)in vec4 bw;uniform highp mat4 J[${Skin.MAXB}];uniform highp int SN;uniform highp mat4 M;`); v = cut(v, 'float k=max(0.,-q.z-.35);', 'float k=max(0.,-q.z-.35);highp mat4 Z=M;if(SN>0){k*=bw.x;Z=J[int(bi.x)]*bw.x+J[int(bi.y)]*bw.y+J[int(bi.z)]*bw.z+J[int(bi.w)]*bw.w;}'); v = cut(v, 'vec4 W=M*vec4(q,1.);', 'vec4 W=Z*vec4(q,1.);'); v = cut(v, 'nn=mat3(M)*n;', 'nn=mat3(Z)*n;'); }
-    if (f === FS || f === HQ_FS) { f = cut(f, 'uniform vec4 F;', 'uniform vec4 F;uniform highp int SN;'); if (f.includes('tri(lp*2.5,n,5.,.8)')) f = cut(f, 'tri(lp*2.5,n,5.,.8)', 'tri(lp*(SN>0?3.9:2.5),n,5.,SN>0?.6:.8)'); if (f.includes('float k=l==5?1.15:')) f = cut(f, 'float k=l==5?1.15:', 'float k=l==5?(SN>0?1.75:1.15):'); f = cut(f, 'N=normalize(mat3(M)*n);', 'N=SN>0?normalize(normalize(nn)+mat3(M)*(n-ll)):normalize(mat3(M)*n);'); } try { return prog.call(this, v, f); } catch (e) { /* 이 기기에서 안 되면 옛 몸으로 */ if (!Skin.on || v === v0) throw e; Skin.on = false; console.warn(e); return prog.call(this, v0, f0); }
+    if (v === VS || v === DVS) { v = cut(v, 'uniform highp mat4 M;', `layout(location=3)in vec4 bi;layout(location=4)in vec4 bw;uniform highp mat4 J[${Skin.MAXB}];uniform highp int SN;uniform highp mat4 M;`); v = cut(v, 'float k=max(0.,-q.z-.35);', 'float k=max(0.,-q.z-.35);highp mat4 Z=M;if(SN>0){k*=bw.x;Z=J[int(bi.x)]*bw.x+J[int(bi.y)]*bw.y+J[int(bi.z)]*bw.z+J[int(bi.w)]*bw.w;}'); v = cut(v, 'vec4 W=M*vec4(q,1.);', 'vec4 W=Z*vec4(q,1.);'); v = cut(v, 'nn=mat3(M)*n;', 'nn=mat3(Z)*n;'); if (Skin.toon && v0 === VS) { v = cut(v, 'uniform highp int SN;', 'uniform highp int SN;uniform highp float OL;'); v = cut(v, 'gl_Position=VP*W;', 'vec4 G=VP*W;if(OL>0.)G=VP*vec4(W.xyz+normalize(nn)*OL*G.w,1.);gl_Position=G;'); } }
+    if (f === FS || f === HQ_FS) { f = cut(f, 'uniform vec4 F;', 'uniform vec4 F;uniform highp int SN;'); if (f.includes('tri(lp*2.5,n,5.,.8)')) f = cut(f, 'tri(lp*2.5,n,5.,.8)', 'tri(lp*(SN>0?3.9:2.5),n,5.,SN>0?.6:.8)'); if (f.includes('float k=l==5?1.15:')) f = cut(f, 'float k=l==5?1.15:', 'float k=l==5?(SN>0?1.75:1.15):'); f = cut(f, 'N=normalize(mat3(M)*n);', 'N=SN>0?normalize(normalize(nn)+mat3(M)*(n-ll)):normalize(mat3(M)*n);'); if (Skin.toon && f0 === FS) f = toonFS(f, cut); } try { return prog.call(this, v, f); } catch (e) { /* 이 기기에서 안 되면 옛 몸으로 */ if (!Skin.on || v === v0) throw e; Skin.on = false; console.warn(e); return prog.call(this, v0, f0); }
+  };
+  /* 만화풍 빛: 밝은 쪽과 그늘을 두 단계로 나누고, 무늬 경계를 화면에서 또렷하게 자른다 */
+  const toonFS = (f, cut) => {
+    f = cut(f, 'uniform highp int SN;', 'uniform highp int SN;uniform highp float OL;uniform vec3 PC[4];float ed(float v){float e=max(fwidth(v)*.8,.02);return smoothstep(.5-e,.5+e,v);}');
+    f = cut(f, 'else if(cc.a>=0.){int l=ly;', 'else if(SN==2){if(ly==9&&cc.a==0.){a=mix(PC[0],PC[1],ed(cc.r));a=mix(a,PC[2],ed(cc.g));a=mix(a,PC[3],ed(cc.b));a*=.94+.12*ns(lp.xy*9.+lp.z*7.);}}else if(cc.a>=0.){int l=ly;');
+    return cut(f, 'if(K==1){c+=LC*pow', `if(SN==2){float li=smoothstep(-.06,.2,d)*mix(.2,1.,s),up=N.y*.5+.5;vec3 A=mix(SK*.55+GR*.8,SK*1.05+GR*.3,up);a*=.86+.24*up;c=a*(A*1.15+LC*(li*.33+.09*max(d,0.)*s));
+float r2=1.-max(dot(N,V),0.);c+=(SK*.4+LC*.08)*a*smoothstep(.55,.95,r2)*(.3+.7*up);if(OL>0.)c=a*a*.12+vec3(.01,.005,.012);}
+if(K==1){c+=LC*pow`);
   };
   R.list = function (u, depth) {
     const gl = this.gl; let lk = -1, sn = -1;
     for (let i = 0; i < this.n; i++) {
-      const it = this.items[i], o = it.o, ms = depth && it.pal && it.mesh.lo || it.mesh, x = ms.x; if (depth && !it.s) continue; if (it.k !== lk) gl.uniform1i(u.K, lk = it.k); if ((x ? 1 : 0) !== sn) gl.uniform1i(u.SN, sn = x ? 1 : 0); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); if (!depth) gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
-      if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
+      const it = this.items[i], o = it.o, ms = depth && it.pal && it.mesh.lo || it.mesh, x = ms.x; if (depth && !it.s) continue; if (it.k !== lk) gl.uniform1i(u.K, lk = it.k); const S = x ? ms.toon && !depth ? 2 : 1 : 0; if (S !== sn) gl.uniform1i(u.SN, sn = S); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); if (!depth) gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
+      if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (S === 2) { gl.uniform3fv(u['PC[0]'], ms.toon); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.OL, .0019); gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); gl.uniform1f(u.OL, 0); gl.disable(gl.CULL_FACE); } if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
     }
   };
   const setup = R.setup; R.setup = function () { setup.call(this); Skin.prepare(); };
