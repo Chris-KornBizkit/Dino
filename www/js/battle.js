@@ -11,7 +11,7 @@ const Battle = {
     for (let i = 0; i < 5; i++) this.ms['boom' + i] = M(g => weaponGeo('boomerang', i)); for (const e in ELEM) { const g = new Geo(), r = seeded(9), c = { leaf: ['#5d7a2c', '#c0d060'], rock: ['#5f4a38', '#a08a6a'], fire: ['#ff5a1a', '#ffd070'], ice: ['#6fb8dc', '#e8faff'] }[e], k = e === 'fire' ? -1 : e === 'ice' ? -.45 : 0; for (let i = 0; i < 11; i++) { const a = r(TAU), d = r(.1, .75), h = r(.7, 1.7) * (1 - d * .45), x = Math.cos(a) * d, z = Math.sin(a) * d; g.cyl([x, -.3, z], [x * 1.7, h, z * 1.7], r(.12, .24), 0, mix(c[0], c[1], r(1)), 5, k); } this.ms[e] = g.mesh(); }
   },
   effect(k, p, s, life, ry = 0, rz = 0, up = false) { this.fx.push({ k, p: [...p], s, t: 0, l: life, ry, rz, up, m: M4.id(), o: { ph: 0, amp: 0, r: 0, g: 0, b: 0, a: 1 } }); if (this.fx.length > 30) this.fx.shift(); },
-  gain(v) { this.bond = clamp(this.bond + v, 0, 100); UI.bond(this.bond); },
+  gain(v) { if (Game.p.hero === 5 && v > 0) v *= 1.25; /* 마루 */ this.bond = clamp(this.bond + v, 0, 100); UI.bond(this.bond); },
   wait(s) { return new Promise(r => this.waits.push({ t: s, r })); },
   /** 시간에 따라 fn(0~1)을 호출하는 연출 도우미 */
   tween(s, fn) { return new Promise(r => this.waits.push({ t: s, d: s, fn, r })); },

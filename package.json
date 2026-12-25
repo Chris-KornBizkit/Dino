@@ -1,6 +1,6 @@
 {
   "name": "moonfeather",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "description": "다이노 에이지 - 오리지널 3D 턴제 공룡 육성 RPG",
@@ -11,7 +11,7 @@
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/check.mjs && node tests/run.mjs save play stuck app town guide skin",
+    "test": "node scripts/check.mjs && node tests/run.mjs save play stuck app town guide skin folk",
     "test:save": "node tests/run.mjs save",
     "test:balance": "node tests/run.mjs balance",
     "sync": "cap sync",

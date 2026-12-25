@@ -1,4 +1,4 @@
-# 인수인계 (v0.17.0 기준, 2026-12-25)
+# 인수인계 (v0.18.0 기준, 2026-12-26)
 
 ## 1. PC에서 시작하기
 
@@ -33,7 +33,7 @@ v0.3을 처음 켤 때 이전 기록은 `moonfeather.save.v1.before03`에 한 �
 | 항목 | 내용 |
 | --- | --- |
 | 지역 | 우르하라 마을(상점 5곳, 촌장), 바람결 들판, 붉은턱 산지, 흰숨 설원 |
-| 캐릭터 | 5명 (방패꾼, 창잡이, 피리꾼, 약초꾼, 돌팔매꾼) |
+| 캐릭터 | 6명 (남: 마루 길벗, 솔개 돌팔매꾼, 바우 방패꾼 / 여: 소리 피리꾼, 다온 약초꾼, 나래 창잡이). 나 메뉴에서 언제든 바꾼다 |
 | 공룡 | 31종(들판 11, 산지 10, 설원 10), 개체별 성장률 |
 | 무기 | 10종 × 재료 5단계, 무기별 기술과 공격 동작 |
 | 전투 | 순발력 순서제, 박자 공격·방어, 합동 공격, 길들이기, 자동·2배속 |
@@ -61,6 +61,7 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 | `www/js/toon.js` | 만화풍 공룡. 제작기 하나(`Toon.make`)가 `SP`의 값(몸집, 머리, 장식, 무늬)으로 모든 종을 빚는다. 머리 모양은 `Toon.head`. 껍질의 점에는 색 대신 무늬(배·줄무늬·입안)를 담고 색은 종마다 네 가지만 쓴다. 주소에 `?toon=0`을 붙이면 예전 사실풍 |
 | `www/dino/번호.js` | Blender로 빚어 구운 몸(모양, 색 그림, 결 그림). `Skin.baked`에 번호를 넣은 종만 쓰며 지금은 메갈로사르(30)뿐이다. 받지 못하면 `Toon.make`가 빚은 몸이 대신 나온다. 다시 만들기: `blender -b --factory-startup --python tools/blender/sculpt.py -- 나올폴더 .014 2` 뒤에 `python tools/blender/pack.py 나올폴더 30`. 뼈 기준 자세는 `tools/blender/bones30.json`에 있다. 새 종은 `sw.js` 목록에도 넣는다 |
 | `www/js/toonman.js` | 만화풍 사람. `models.js`의 사람 만들기를 덮어쓴다. 팔다리 길이는 `HK` |
+| `www/js/folk.js`, `www/dino/이름.js` | 주인공 여섯 명. Blender로 빚어 구운 몸에 뼈를 잇고, 눈·눈썹·입은 게임에서 그려 얼굴에 입힌다(`HERO[].look.face`). 몸짓은 `models.js`의 사람 동작을 쓴다. 받지 못하면 `toonman.js`의 옛 모습이 나온다. 다시 만들기: `blender -b --factory-startup --python tools/blender/human.py -- 결과폴더 이름 2` 뒤에 `python tools/blender/folk.py 결과폴더 이름`. 이름은 boy, mid, strong, girl, maid, lady이고 몸집·옷·머리·색은 `tools/blender/people.py`에 있다. 끝을 `1`로 주면 굽지 않고 모양만 찍는다 |
 | `www/js/toonworld.js` | 만화풍 배경 색: 땅·풀·물·하늘의 셰이더와 테두리 선, 지역별 색(`gc`, `gp`, `gs`) |
 | `www/js/toonprop.js` | 만화풍 나무·풀·꽃·바위. `Prop`을 덮어쓴다 |
 | `www/js/toontown.js` | 만화풍 우르하라 건물. `City`를 덮어쓴다. 살림집 모양은 `City.home` |

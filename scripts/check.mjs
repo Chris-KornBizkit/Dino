@@ -17,4 +17,6 @@ const html = rd('index.html'), sw = rd('sw.js');
 for (const [, u] of html.matchAll(/(?:src|srcset|href)="((?!https?:)[^"#]+)"/g)) if (!existsSync(path.join(W, u))) fail('index.html 이 가리키는 파일이 없음:', u);
 for (const [, n] of html.matchAll(/src="js\/(\w+)\.js"/g)) if (!sw.includes(`'${n}'`)) fail('sw.js 캐시 목록에 빠짐:', n);
 for (const n of (rd('js/skin.js').match(/Skin\.baked = new Set\(\[([\d, ]*)\]\)/) || ['', ''])[1].split(',').map(s => s.trim()).filter(Boolean)) { if (!existsSync(path.join(W, `dino/${n}.js`))) fail('구운 몸 파일이 없음:', n); if (!sw.includes(`'dino/${n}.js'`)) fail('sw.js 캐시 목록에 구운 몸이 빠짐:', n); }
+for (const [, n] of rd('js/data.js').matchAll(/bk: '(\w+)'/g)) if (!existsSync(path.join(W, `dino/${n}.js`))) fail('주인공 몸 파일이 없음:', n);
+/* 욱일기처럼 보이는 방사형 줄무늬는 쓰지 않는다 */ for (const f of ['css/style.css', 'index.html', ...readdirSync(path.join(W, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f)]) if (/conic-gradient|createConicGradient/.test(rd(f))) fail('방사형 줄무늬 금지:', f);
 console.log(bad ? `문제 ${bad}건` : '✓ 문법과 파일 목록 정상'); process.exit(bad ? 1 : 0);

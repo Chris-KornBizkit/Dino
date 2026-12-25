@@ -11,12 +11,13 @@
 //   nest    알 품기와 깨우기, 짝짓기, 각성, 놓아주기와 그 저장
 //   boss    큰 공격 예고와 끊기, 방어, 우두머리마다 다른 버릇, 난이도, 달그림자
 //   guide   처음 안내가 알맞은 때 한 번씩 뜨고 저장되는지, 속도 표시
+//   folk    주인공 여섯 명의 몸이 온전한지, 고르기와 바꾸기, 저장, 받지 못했을 때의 모습
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'nest', 'boss', 'guide', 'skin'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'nest', 'boss', 'guide', 'skin', 'folk'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -35,6 +36,18 @@ async function open(save, init, guide) {
 }
 
 const T = {
+  async folk() {
+    let g = await open(), { p, step, until } = g; const r = await p.evaluate(async () => {
+      await Promise.all(HERO.map(h => Folk.load(h.look.bk))); const bad = [], big = [0, 0]; if (HERO.length !== 6 || new Set(HERO_SHOW).size !== 6 || HERO.filter(h => h.look.f).length !== 3) bad.push('남자 셋 여자 셋이 아님');
+      for (const h of HERO) { const T = Folk.tpl.get(h.look.bk), s = h.g[0] + h.g[1] + h.g[2]; if (!T) { bad.push(h.n + ' 몸 없음'); continue; } big[0] = Math.max(big[0], T.hi.x / 3); big[1] = Math.max(big[1], T.lo.x / 3); if (s < 4.5 || s > 5.31 || h.g[3] < 9.5 || h.g[3] > 12) bad.push(h.n + ' 성장률'); if (T.bones.length > Skin.MAXB) bad.push(h.n + ' 뼈 수');
+        for (const wp of [null, ...Object.keys(WTYPE)]) { const m = newHuman(h.look, wp, 1); for (const [k, v] of [['서기', {}], ['때리기', { atk: .5 }], ['막기', { guard: 1 }], ['기뻐하기', { cheer: .01 }], ['타기', { sit: 1 }], ['쓰러짐', { dead: 1 }]]) { Object.assign(m, v); for (let i = 0; i < 20; i++) animate(m, .03, k === '서기' ? 1 : 0); R.n = 0; drawModel(m, 0, 0, 0, 0, 1); const it = R.items[R.n - 1]; if (it.mesh !== T.hi && it.mesh !== T.lo) bad.push(h.n + ' 옛 몸'); if (![...m.fk.pal.slice(0, T.bones.length * 16)].every(Number.isFinite)) bad.push(`${h.n} ${k} 값`); if (wp && R.n < 2) bad.push(`${h.n} ${wp} 무기 없음`); if (k === '서기') { const y = Math.min(m.by.tL.w[13], m.by.tR.w[13]); if (y < .0 || y > .12) bad.push(`${h.n} 발 높이 ${y.toFixed(2)}`); } for (const q in v) delete m[q]; } } }
+      R.n = 0; return { bad: [...new Set(bad)], big }; }); ok(!r.bad.length, '여섯 명 모두 몸·무기·동작이 온전함', r.bad.slice(0, 6).join(' | ') || `가장 무거운 몸 ${r.big.map(Math.round).join('/')}`); ok(r.big[0] < 20000 && r.big[1] < 7000, '몸이 너무 무겁지 않음'); ok(await p.evaluate(() => !!R.vars.folk.p), '주인공을 칠하는 프로그램이 준비됨');
+    await p.click('#newG'); await step(2); await p.click('[data-a=skip]'); await step(5); ok(await p.evaluate(() => $('#heroes').children.length === 6 && Game.sel === 5 && $('#hname').value === '마루'), '고르는 화면에 여섯 명, 처음은 소년'); await p.click('#heroes [data-v="2"]'); await p.click('#heroes [data-v="5"]'); await p.click('[data-a=begin]'); await step(5);
+    ok(await p.evaluate(() => Game.p.hero === 5 && Game.hero.folk?.id === 'boy' && [...Folk.tpl.keys()].join() === 'boy'), '고른 주인공만 메모리에 남음'); ok(await p.evaluate(() => { Battle.bond = 0; const u = UI.bond; UI.bond = () => { }; Battle.gain(8); const b = Battle.bond; Game.p.hero = 0; Battle.bond = 0; Battle.gain(8); const c = Battle.bond; Game.p.hero = 5; Battle.bond = 0; UI.bond = u; return b === 10 && c === 8; }), '마루는 유대가 25% 빨리 참');
+    await p.evaluate(() => { Game.p.lv = 9; UI.menu('hero'); }); await p.click('[data-a=who]'); await p.waitForSelector('[data-a=whoPick]'); await p.click('[data-a=whoPick][data-v="0"]'); await p.click('[data-a=askY]'); await p.waitForFunction(() => Game.p.hero === 0); await step(3);
+    ok(await p.evaluate(() => { const s = Game.load(); return Game.p.lv === 9 && Game.hero.folk?.id === 'strong' && s.hero === 0 && s.lv === 9 && Game.sanitize({ ...s, hero: 5 }).hero === 5; }), '주인공을 바꿔도 레벨이 그대로이고 저장됨'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
+    /* 몸 파일을 받지 못해도 옛 모습으로 놀 수 있다 */ g = await open(null, () => { Object.defineProperty(window, 'DINO', { get: () => undefined, set: () => { } }); }); ok(await g.p.evaluate(async () => { await Folk.load('boy'); const m = newHuman(HERO[5].look, 'spear'); animate(m, .01); R.n = 0; drawModel(m, 0, 0, 0, 0, 1); const n = R.n; R.n = 0; return !m.folk && n > 5 && heroThumb(5).startsWith('data:'); }), '받지 못하면 옛 모습으로 나옴'); await g.close();
+  },
   async app() {
     const fake = () => { window.__x = 0; window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener: (n, f) => { if (n === 'backButton') window.__back = f; }, getInfo: async () => ({ version: '9.9.9', build: '7' }), exitApp: () => { window.__x++; } } } }; };
     const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save), fake), key = () => g.p.evaluate(() => localStorage.getItem('moonfeather.hq'));
@@ -62,7 +75,7 @@ const T = {
     }
     ok(!bad.length, '모든 종에 구멍·잘못된 값·움직임 오류 없음', bad.join(' | ') || `가장 무거운 몸 ${big.hi | 0}/${big.lo | 0}`);
     ok(await p.evaluate(async () => { Skin.tpl.delete(3); thumbs.clear(); const a = new Image(); a.src = thumb(3); document.body.append(a); const o = a.src; for (let i = 0; i < 200 && !Skin.tpl.has(3); i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 50)); const ok = Skin.tpl.has(3) && a.src !== o && a.src === thumbs.get(3); a.remove(); return ok; }), '몸이 다 되면 초상화도 새로 바뀜');
-    /* 종류별 칠하기 프로그램과 화면 밖 건너뛰기 */ ok(await p.evaluate(() => !R.main && ['prop', 'water', 'ground', 'man', 'dino', 'bake', 'ink'].every(k => R.vars[k].p)), '땅·물·사물·사람·공룡·먹선을 저마다의 프로그램으로 칠함');
+    /* 종류별 칠하기 프로그램과 화면 밖 건너뛰기 */ ok(await p.evaluate(() => !R.main && ['prop', 'water', 'ground', 'man', 'dino', 'bake', 'folk', 'ink'].every(k => R.vars[k].p)), '땅·물·사물·사람·공룡·먹선을 저마다의 프로그램으로 칠함');
     const cull = await p.evaluate(() => { const m = newDino(8), gl = R.gl, de = gl.drawElements, c = { eye: [0, 2, 8], at: [0, 1, 0], fov: .9, sh: 20 }, n = (x, z) => { let k = 0; R.n = 0; drawModel(m, x, 0, z, 0, 1); gl.drawElements = function (...a) { k++; de.apply(gl, a); }; R.vars && R.passes(c, c.at, 200, 300, null, false); delete gl.drawElements; R.n = 0; return k; }; return [n(0, 0), n(2.5, 0), n(0, 30), n(40, 0)]; }); ok(cull[0] === 3 && cull[1] === 3 && cull[2] === 1 && cull[3] === 1, '화면 밖의 공룡은 그림자만 그림', cull.join(' ')); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
     const f = await open(null, () => { const s = WebGL2RenderingContext.prototype.shaderSource; WebGL2RenderingContext.prototype.shaderSource = function (h, t) { s.call(this, h, t.includes('mat4 J[') ? '새 몸을 못 쓰는 기기' : t); }; }); ok(await f.p.evaluate(() => { const m = newDino(8); animate(m, .01); R.n = 0; drawModel(m, 0, 0, 0, 0, 1); return !Skin.on && R.n > 1; }), '기기가 지원하지 않으면 옛 몸으로 그림'); await f.close();
   },

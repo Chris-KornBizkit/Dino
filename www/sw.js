@@ -1,8 +1,8 @@
 'use strict';
 /* 인터넷이 되면 늘 새 파일을 받고, 끊기면 저장해 둔 파일로 연다. 그래서 올리면 다음에 열 때 바로 새 버전이 나온다.
    버전 숫자는 파일 목록이 바뀌었을 때 올린다 */
-const V = 'moonfeather-20';
-const FILES = ['./', 'index.html', 'css/style.css', 'pwa.js', 'manifest.json', 'icons/dino-192.png', 'img/title.webp', 'img/title-wide.webp', 'icons/favicon-32.png', 'dino/30.js', ...['engine', 'textures', 'data', 'models', 'city', 'world', 'audio', 'battle', 'icons', 'ui', 'hq', 'skin', 'trike', 'toon', 'toonman', 'toonworld', 'toonprop', 'toontown', 'room', 'story', 'nest', 'boss', 'guide', 'shell', 'main'].map(n => `js/${n}.js`), ...['sfx', 'title', 'village', 'field', 'mount', 'snow', 'b_field', 'b_mount', 'b_snow', 'l_field', 'l_mount', 'l_snow'].map(n => `audio/${n}.js`)];
+const V = 'moonfeather-21';
+const FILES = ['./', 'index.html', 'css/style.css', 'pwa.js', 'manifest.json', 'icons/dino-192.png', 'img/title.webp', 'img/title-wide.webp', 'icons/favicon-32.png', 'dino/30.js', 'dino/boy.js', ...['engine', 'textures', 'data', 'models', 'city', 'world', 'audio', 'battle', 'icons', 'ui', 'hq', 'skin', 'trike', 'toon', 'toonman', 'folk', 'toonworld', 'toonprop', 'toontown', 'room', 'story', 'nest', 'boss', 'guide', 'shell', 'main'].map(n => `js/${n}.js`), ...['sfx', 'title', 'village', 'field', 'mount', 'snow', 'b_field', 'b_mount', 'b_snow', 'l_field', 'l_mount', 'l_snow'].map(n => `audio/${n}.js`)];
 const fresh = r => fetch(r, { cache: 'no-cache' });
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 /* 같은 주소(github.io)를 쓰는 다른 게임의 캐시는 건드리지 않는다 */
