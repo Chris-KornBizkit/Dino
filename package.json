@@ -1,6 +1,6 @@
 {
   "name": "moonfeather",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "달깃 연대기 - 오리지널 3D 턴제 공룡 육성 RPG",
@@ -11,14 +11,21 @@
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node scripts/check.mjs && node tests/run.mjs save play stuck",
+    "test": "node scripts/check.mjs && node tests/run.mjs save play stuck app",
     "test:save": "node tests/run.mjs save",
     "test:balance": "node tests/run.mjs balance",
     "sync": "cap sync",
+    "key": "node scripts/make-key.mjs",
     "android": "cap open android",
     "ios": "cap open ios"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "playwright": "^1.63.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1"
   }
 }

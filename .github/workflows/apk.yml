@@ -1,0 +1,59 @@
+# 코드를 올리면 검사한 뒤 서명한 APK 를 만들어 배포 페이지(Releases)에 올린다
+name: APK
+on:
+  push:
+    branches: [main]
+    paths: ['www/**', 'android/**', 'tests/**', 'scripts/**', 'package*.json', 'capacitor.config.json', '.github/workflows/apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apk
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+  apk:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npx cap sync android
+      - name: 서명 열쇠 준비
+        env:
+          KEY: ${{ secrets.KEYSTORE_BASE64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          # 열쇠 없이 만들면 다음 버전을 덮어 설치할 수 없으므로 여기서 멈춘다
+          if [ -z "$KEY" ] || [ -z "$PW" ]; then echo "::error::저장소 Settings > Secrets 에 KEYSTORE_BASE64 와 KEYSTORE_PASSWORD 를 넣어 주세요"; exit 1; fi
+          printf '%s' "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+      - name: APK 만들기
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/key.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          APP_BUILD: ${{ github.run_number }}
+        run: bash ./gradlew assembleRelease --no-daemon --console=plain
+      - name: 배포 페이지에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.run_number }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          cp android/app/build/outputs/apk/release/app-release.apk "moonfeather-$V-$N.apk"
+          gh release create "v$V-$N" "moonfeather-$V-$N.apk" --target "$GITHUB_SHA" --title "달깃 연대기 $V ($N)" --generate-notes

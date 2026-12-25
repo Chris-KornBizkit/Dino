@@ -20,19 +20,18 @@ Node.js 20 이상에서 `npm run dev`를 실행하고 http://localhost:5173 을 
 | 대화 | 노란 버튼 | E, 스페이스 |
 | 메뉴 | 메뉴 버튼 | Esc |
 
-## 앱으로 만들기
+## 안드로이드 앱(APK)
 
-Node.js가 필요하고, 안드로이드는 Android Studio, 아이폰은 Mac과 Xcode가 필요합니다.
+APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk.yml`이 자동 검사 → 서명 → 배포 페이지(Releases) 등록까지 한다. PC에 안드로이드 도구를 설치할 필요가 없다.
 
-```bash
-npm install @capacitor/core@latest @capacitor/android@latest @capacitor/ios@latest
-npm install -D @capacitor/cli@latest
-npx cap add android      # 아이폰은 npx cap add ios
-npx cap sync
-npx cap open android     # Android Studio에서 실행 또는 AAB 만들기
-```
+처음 한 번만 하는 일:
 
-출시 전에 `capacitor.config.json`의 `appId`를 본인 것으로 바꾸세요. 출시 후에는 바꿀 수 없습니다. 앱 아이콘 원본은 `www/icons/icon-1024.png`입니다.
+1. GitHub에서 비공개 저장소를 만든다.
+2. `npm run key`로 서명 열쇠를 만든다. 저장소 밖 `moonfeather-key` 폴더에 생긴다. **다른 곳에도 꼭 복사해 둔다.** 잃어버리면 새 버전을 덮어 설치할 수 없다.
+3. 저장소 Settings → Secrets and variables → Actions에 `KEYSTORE_BASE64`와 `KEYSTORE_PASSWORD`를 넣는다. 값은 같은 이름의 txt 파일 내용이다.
+4. 코드를 올린다. 실패하면 Actions 화면에 이유가 나온다.
+
+업데이트는 새 APK를 받아 **지우지 말고 덮어 설치**한다. 그래야 기록이 이어진다. 앱 ID `com.moonfeather.chronicle`과 서명 열쇠는 바꾸지 않는다.
 
 ## 구조
 
@@ -45,6 +44,8 @@ npx cap open android     # Android Studio에서 실행 또는 AAB 만들기
 | `www/js/ui.js` | 메뉴, 상점, 전투 명령 화면 |
 | `www/js/main.js` | 진행, 이동, 저장 |
 | `www/js/engine.js` | WebGL2 렌더러, 그림자, 파티클 |
+| `www/js/hq.js`, `www/js/skin.js` | 고화질 전투와 이음새 없는 공룡 (설정에서 켬, 시험 중) |
+| `www/js/shell.js` | 휴대폰 앱의 뒤로 가기, 버전 표시 |
 | `www/js/audio.js` | 음악·효과음 재생 |
 | `www/js/textures.js` | 질감 그림 (자동 생성) |
 | `www/audio/*.js` | 음악 5곡과 효과음 (자동 생성) |

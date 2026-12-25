@@ -1,6 +1,13 @@
 {
-  "appId": "com.example.moonfeather",
+  "appId": "com.moonfeather.chronicle",
   "appName": "달깃 연대기",
   "webDir": "www",
-  "backgroundColor": "#17302f"
+  "backgroundColor": "#17302f",
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
 }

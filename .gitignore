@@ -3,10 +3,10 @@ dist/
 test-results/
 __pycache__/
 *.pyc
-android/
 ios/
 *.keystore
 *.jks
+*.p12
 .env*
 .DS_Store
 Thumbs.db

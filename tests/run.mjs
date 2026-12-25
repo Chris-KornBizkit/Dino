@@ -2,22 +2,23 @@
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
+//   app     휴대폰 앱의 뒤로 가기와 고화질 설정이 안전하게 켜지고 꺼지는지
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
 
 /** 화면을 자동으로 돌리지 않는(__manual) 상태로 게임을 연다 */
-async function open(save) {
+async function open(save, init) {
   const cx = await br.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true }), p = await cx.newPage(), err = [];
   p.on('pageerror', e => err.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_')) err.push(m.text()); });
   await p.route('**/fonts.googleapis.com/**', r => r.abort());
-  await p.addInitScript(s => { window.__manual = 1; if (s && !localStorage.getItem('moonfeather.save.v1')) localStorage.setItem('moonfeather.save.v1', s); }, save || '');
+  await p.addInitScript(s => { window.__manual = 1; if (s && !localStorage.getItem('moonfeather.save.v1')) localStorage.setItem('moonfeather.save.v1', s); }, save || ''); if (init) await p.addInitScript(init);
   await p.goto(URL0); await p.waitForFunction(() => !document.querySelector('#title').hidden, null, { timeout: 60000 });
   /* 그리기를 건너뛰고 게임 시간만 흘려보낸다 */
   const step = (n = 1, dt = .04) => p.evaluate(async ([n, dt]) => { const o = R.render; R.render = function (c) { this.resize(); this.camera(c, this.W, this.H); }; try { for (let i = 0; i < n; i++) { R.time += dt; R.n = 0; Game.update(dt); for (let k = 0; k < 8; k++) await 0; if (i % 10 === 0) await new Promise(q => setTimeout(q)); } } finally { R.render = o; } }, [n, dt]);
@@ -26,6 +27,18 @@ async function open(save) {
 }
 
 const T = {
+  async app() {
+    const fake = () => { window.__x = 0; window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { addListener: (n, f) => { if (n === 'backButton') window.__back = f; }, getInfo: async () => ({ version: '9.9.9', build: '7' }), exitApp: () => { window.__x++; } } } }; };
+    const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save), fake), key = () => g.p.evaluate(() => localStorage.getItem('moonfeather.hq'));
+    ok(await g.p.evaluate(() => !HQ.on && !HQ.inst), '고화질은 처음에 꺼져 있음'); await g.p.click('#cont'); await g.step(10); await g.p.waitForFunction(() => !Game.busy && Game.st === 'play');
+    const r = await g.p.evaluate(() => { const o = [], h = q => $(q).hidden; UI.menu('set'); o.push($('#sheetB').textContent.includes('9.9.9 (7)')); __back(); o.push(!UI.sheetOn && h('#ask')); __back(); o.push(!h('#ask')); __back(); o.push(h('#ask') && __x === 0); __back(); UI.acts.askY(); o.push(__x === 1); Battle.on = true; __back(); o.push(h('#ask')); Battle.on = false; return o; });
+    ['설정에 버전 표시', '뒤로 가기로 메뉴 닫기', '닫을 것이 없으면 끝낼지 묻기', '다시 누르면 계속하기', '끝내기를 누르면 앱 종료', '전투 중에는 나가지 않음'].forEach((m, i) => ok(r[i], m));
+    const again = async () => { await g.p.reload(); await g.p.waitForFunction(() => window.UI !== 0 && !document.querySelector('#title').hidden, null, { timeout: 60000 }); };
+    await g.p.evaluate(() => { UI.menu('set'); UI.acts.hq(); }); ok(await g.p.evaluate(() => !$('#ask').hidden), '고화질을 켜면 다시 열지 묻기'); await Promise.all([g.p.waitForNavigation(), g.p.evaluate(() => { setTimeout(() => UI.acts.askY()); })]); await g.p.waitForFunction(() => !document.querySelector('#title').hidden, null, { timeout: 60000 });
+    ok(await g.p.evaluate(() => HQ.on) && await key() === '1', '다시 열면 켜져 있음'); ok(await g.p.evaluate(() => Game.saved.lv) === 10, '다시 열어도 기록 유지');
+    await g.p.evaluate(() => { HQ.PXL = 1e6; HQ.slower(); HQ.slower(); }); ok(await g.p.evaluate(() => !HQ.on) && await key() === '0', '느리면 해상도를 낮춘 뒤 끔');
+    await g.p.evaluate(() => localStorage.setItem('moonfeather.hq', 'try')); await again(); ok(await g.p.evaluate(() => !HQ.on && HQ.fell) && await key() === '0', '켜다가 죽었으면 다음에는 끄고 시작'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
+  },
   async save() {
     const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save));
     const r = await g.p.evaluate(() => ({ s: Game.saved, hero: heroStat(Game.saved), team: Game.saved.team.map(dinoStat), again: Game.sanitize(JSON.parse(JSON.stringify(Game.saved))) }));
