@@ -187,7 +187,7 @@ const UI = {
     hard: () => { const p = Game.p; p.hard = (p.hard + 1) % HARD.length; Game.save(); UI.menu('set', true); },
     opt: k => { const o = Game.p.opt; o[k] = !o[k]; if (k === 'tips' && o.tips) Game.p.tips = []; Game.applyOpt(); UI.menu('set', true); },
     exp: () => { const c = Game.export(), t = $('#code'); t.value = c; t.select(); try { navigator.clipboard.writeText(c).then(() => UI.toast('복사했습니다'), () => UI.toast('코드를 직접 복사해 주세요')); } catch (e) { UI.toast('코드를 직접 복사해 주세요'); } },
-    imp: () => { const s = Game.import($('#code').value); if (!s) return UI.toast('올바른 저장 코드가 아닙니다'); UI.ask('지금 기록을 덮어쓰고 불러올까요?', '불러오기', '취소', () => { /* 창을 닫을 때 지금 위치가 저장되므로 먼저 닫고 바꾼다 */ UI.close(); const { zone, pos } = s; Game.p = s; Game.pet = null; Game.applyOpt(); Game.go(zone, pos); }); },
+    imp: () => { const s = Game.import($('#code').value); if (!s) return UI.toast('올바른 저장 코드가 아닙니다'); UI.ask('지금 기록을 덮어쓰고 불러올까요?', '불러오기', '취소', () => { /* 창을 닫을 때 지금 위치가 저장되므로 먼저 닫고 바꾼다 */ UI.close(); const { zone, pos } = s, g = Game.gift(s); if (g) UI.toast(g); Game.p = s; Game.pet = null; Game.applyOpt(); Game.go(zone, pos); }); },
     reset: () => UI.ask('모든 기록을 지우고 처음부터 시작할까요?', '지우고 시작', '취소', () => { Game.wipe(); location.reload(); }),
     wk: v => { UI.wk = v; UI.s_weapon(true); },
     buyg: g => { const p = Game.p, G = GEAR[g]; if (p.gold < G.p || p.lv < G.lv) return; if (p.gear.length >= GEAR_MAX) return UI.toast('여분의 장비가 가득 찼습니다. 먼저 팔아 주세요'); p.gold -= G.p; const c = p.eq[G.t]; if (!c || GEAR[c].v < G.v || (G.t === 'w' && G.v >= GEAR[c].v * .5)) { if (c) p.gear.push(c); p.eq[G.t] = g; UI.toast('사서 바로 착용했습니다'); } else p.gear.push(g); Snd.play('coin'); UI.s_weapon(true); },
