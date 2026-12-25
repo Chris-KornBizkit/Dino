@@ -268,12 +268,12 @@ const R = {
   },
   /** 도감·목록용 초상화를 오프스크린으로 렌더링해 이미지로 돌려준다 */
   snapshot(size, cam, fn) {
-    const gl = this.gl, S = size * 2, keep = this.items, kn = this.n, env = this.env; this.items = []; this.n = 0;
+    const gl = this.gl, S = size * 2, keep = this.items, kn = this.n, env = this.env, /* 화면 좌표 계산이 어긋나지 않게 본 화면의 카메라를 되돌려 놓는다 */ M = [this.V, this.P, this.VP, this.I3], M0 = M.map(m => m.slice()), eye = this.eye; this.items = []; this.n = 0;
     this.env = { ...env, sun: [.45, .6, .8], lc: [1.75, 1.6, 1.4], sky: [.62, .66, .74], gr: [.36, .31, .27] };
     const fb = gl.createFramebuffer(), t = gl.createTexture(), rb = gl.createRenderbuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, S, S); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
     fn(); this.passes({ ...cam, sh: 6 }, cam.at, S, S, fb, false);
-    const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.deleteRenderbuffer(rb); this.items = keep; this.n = kn; this.env = env;
+    const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(t); gl.deleteRenderbuffer(rb); this.items = keep; this.n = kn; this.env = env; M.forEach((m, i) => m.set(M0[i])); this.eye = eye;
     const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), im = x.createImageData(S, S); for (let y = 0; y < S; y++) im.data.set(px.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4); x.putImageData(im, 0, 0);
     const o = document.createElement('canvas'); o.width = o.height = size; const z = o.getContext('2d'); z.imageSmoothingQuality = 'high'; z.drawImage(c, 0, 0, size, size); return o.toDataURL();
   },
