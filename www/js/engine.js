@@ -124,6 +124,8 @@ if(b.z>.04){vec3 t=texture(U,vec3(p.xy,l)).rgb;a+=t.b*b.z;t.xy=t.xy*2.-1.;d+=vec
 n=normalize(n+d*k);return a;}
 void main(){if(F.a<.99&&h(floor(gl_FragCoord.xy/2.))>F.a)discard;
 vec3 N=normalize(nn),V=normalize(E-w),a=cc.rgb,ll=normalize(ln);float D=distance(E,w),gl=0.,ao=1.,sss=0.;
+/* 카메라 바로 앞의 풀과 나뭇잎은 그리지 않아 화면을 덮지 않게 한다 */
+if(K==0&&D<2.5&&h(floor(gl_FragCoord.xy))>smoothstep(2.1,2.5,D))discard;
 if(ly>=20){vec4 t=texture(LF,vec2((float((ly-20)%2)+uv.x*.98+.01)*.5,(float((ly-20)/2)+uv.y*.98+.01)*.5));if(t.a<.42)discard;a*=.35+1.35*t.r;ao=.55+.6*t.r;}
 else if(K==1){float r=ns(w.xz*1.5+T*.35)-ns(w.xz*1.7-T*.3),q=ns(w.xz*5.+T*.6)-ns(w.xz*5.4-T*.5);N=normalize(vec3(r*.45+q*.16,1.,r*.32+q*.14));}
 else if(K==2){vec2 g=w.xz*.42;vec3 A=texture(U,vec3(g,GL.x)).rgb,A2=texture(U,vec3(g*.23+.37,GL.x)).rgb,Bb=texture(U,vec3(g*1.15,GL.y)).rgb;float m=ns(w.xz*.21)*.6+ns(w.xz*.9)*.4,pw=smoothstep(.35,.65,cc.a+(Bb.b-A.b)*.45+(m-.5)*.35);vec3 t=mix(A,Bb,pw);

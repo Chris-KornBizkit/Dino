@@ -1,4 +1,4 @@
-# 인수인계 (v0.4.0 기준, 2026-12-25)
+# 인수인계 (v0.5.0 기준, 2026-12-25)
 
 ## 1. PC에서 시작하기
 
@@ -55,7 +55,9 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 | `www/js/main.js` | 진행, 이동, 저장(`fresh`, `sanitize`, `save`), 입력 |
 | `www/js/engine.js` | WebGL2 렌더러, 셰이더, 그림자, 후처리 |
 | `www/js/audio.js` | 음악·효과음 재생 |
-| `tools/music.py` | 음악·효과음 제작 (Python, numpy, scipy, ffmpeg) |
+| `www/js/icons.js` | 화면 그림 기호 (직접 그린 SVG) |
+| `tools/score.py` | 배경 음악 11곡 제작 (Python, numpy, scipy). ffmpeg 이 없으면 Windows 내장 변환기를 `tools/mp3.ps1`로 쓴다 |
+| `tools/music.py` | 악기 합성과 효과음 제작 |
 | `tools/textures.py` | 질감 제작 (Python, numpy, scipy, Pillow) |
 
 ## 5. 배포
