@@ -56,14 +56,14 @@ c=c*(1.+c*.1)/(1.+c*.5);o=vec4(pow(c*1.1,vec3(1./2.2)),0.);}`,
   /* 먹선: 깊이 값은 평면에서 고르게 변하므로 이웃과의 차이로 윤곽과 모서리를 찾는다. 화면의 알파에는 먹선을 받을 사물만 1로 적어 둔다 */
   fin: `#version 300 es
 precision highp float;in vec2 u;uniform sampler2D A,B;uniform highp sampler2D Z;uniform vec3 D;uniform float X;out vec4 o;
-float iz(vec2 v){return (1.0007695-(texture(Z,v).r*2.-1.))*4.998;}
+float iz(vec2 v){return (1.0007695-(textureLod(Z,v,0.).r*2.-1.))*4.998;}
 void main(){vec2 v=u*.5+.5;vec4 t=texture(A,v);vec3 c=t.rgb;
 if(D.z>.5&&t.a>.02){vec2 e=D.xy*max(1.,.0011/D.y);float z=iz(v),k=0.;/* 십자와 대각선을 함께 재어 계단 없이 고른 굵기로 긋는다 */for(int i=0;i<4;i++){vec2 q=i==0?vec2(e.x,0.):i==1?vec2(0.,e.y):i==2?e*.71:vec2(e.x,-e.y)*.71;k+=smoothstep(.02,.085,(2.*z-iz(v+q)-iz(v-q))/z);}k=smoothstep(.3,2.6,k);c=mix(c,c*c*.32+vec3(.03,.016,.02),k*t.a*.84);}
 vec4 gb=texture(B,v);/* 맞닿은 구석을 가라앉혀 사물이 땅에 붙어 보이게 한다 */if(D.z>.5)c*=mix(vec3(1.),vec3(.52,.5,.58),(1.-gb.a)*.8);c+=gb.rgb*.34;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.06);c=mix(c,c*c*(3.-2.*c),.3);c*=mix(vec3(.975,.995,1.03),vec3(1.025,1.005,.97),smoothstep(.15,.75,l));c*=1.-.13*pow(length(u*vec2(.72,.78)),2.6);c+=X*vec3(1.,.93,.78);o=vec4(c,1.);}`,
   /* 빛 번짐과 구석 그늘을 한 장에 담는다. 그늘은 양쪽 이웃보다 움푹 들어간 정도로 구한다 */
   blur: `#version 300 es
 precision highp float;in vec2 u;uniform sampler2D A;uniform highp sampler2D Z;uniform vec2 D;uniform vec3 G;uniform int K;out vec4 o;
-float iz(vec2 v){return (1.0007695-(texture(Z,v).r*2.-1.))*4.998;}
+float iz(vec2 v){return (1.0007695-(textureLod(Z,v,0.).r*2.-1.))*4.998;}
 void main(){vec2 v=u*.5+.5;if(K==0){vec3 c=(texture(A,v+D).rgb+texture(A,v-D).rgb+texture(A,v+vec2(D.x,-D.y)).rgb+texture(A,v+vec2(-D.x,D.y)).rgb)*.25;float l=max(c.r,max(c.g,c.b)),ao=0.;
 if(G.z>.5){float z=iz(v),d=1./max(z,1e-4);if(d<45.){float r0=G.x*D.y,n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*.8;for(int i=0;i<6;i++){float t=float(i)*.5236+n,r=(i%2==0?.3:.62)*r0*z;r=min(r,.09);vec2 e=vec2(cos(t)/G.y,sin(t))*r;float k=(iz(v+e)+iz(v-e)-2.*z)*.5*d*d;ao+=smoothstep(.012,.14,k)*smoothstep(1.3,.5,k);}ao=min(1.,ao/4.2)*smoothstep(45.,26.,d);}}
 o=vec4(c*smoothstep(.8,1.,l),1.-ao);}
@@ -79,7 +79,7 @@ if (Skin.toon) {
   set('mount', { gc: ['#c08a5c', '#cf9c68', '#e0b887', '#9a5a3e'], gp: '#cb9a68', gs: '#a9654a', env: { sun: [-.5, .7, .45], lc: [1.82, 1.46, 1.08], sky: [.5, .52, .66], gr: [.34, .24, .17], fog: [.94, .82, .68], fr: [50, 132], top: [.17, .43, .76], cl: .95 } });
   set('snow', { gc: ['#b4c6d8', '#c6d4e2', '#a3b8cc', '#8398ad'], gp: '#a6bbd0', gs: '#8296ad', env: { sun: [-.45, .7, -.5], lc: [1.36, 1.27, 1.12], sky: [.5, .62, .84], gr: [.3, .37, .48], fog: [.7, .84, .98], fr: [46, 122], top: [.2, .46, .8], cl: 1 } });
   /* 셰이더와 화면 버퍼 바꿔 끼우기 */
-  const prog = R.prog; R.prog = function (v, f) { return prog.call(this, v, f === SFS ? TWorld.sky : f === GFS ? TWorld.fin : f === QFS ? TWorld.blur : f); };
+  const prog = R.prog; R.prog = function (v, f, d) { return prog.call(this, v, f === SFS ? TWorld.sky : f === GFS ? TWorld.fin : f === QFS ? TWorld.blur : f, d); };
   R.ink = true; const tg = R.targets; R.targets = function (w, h) {
     tg.call(this, w, h); if (!this.post) return; const gl = this.gl, T = this.T, z = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, z); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h); for (const [k, q] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, q); T.t.push(z); T.z = z; gl.activeTexture(gl.TEXTURE0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.f[0]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, z, 0); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, null, 0); this.ink = false; } gl.bindFramebuffer(gl.FRAMEBUFFER, null);

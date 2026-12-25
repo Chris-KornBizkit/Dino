@@ -186,10 +186,10 @@ Skin.mesh = function* ({ S, X, seat, toon }, bones) {
 if (Skin.on) {
   /* 셰이더: 뼈 행렬을 섞는 부분만 끼워 넣는다 */
   const prog = R.prog, cut = (s, a, b) => { if (!s.includes(a)) throw new Error('셰이더에서 끼울 자리를 찾지 못함: ' + a); return s.replace(a, b); };
-  R.prog = function (v, f) {
-    const v0 = v, f0 = f; if (!Skin.on) return prog.call(this, v, f);
+  R.prog = function (v, f, d) {
+    const v0 = v, f0 = f; if (!Skin.on) return prog.call(this, v, f, d);
     if (v === VS || v === DVS) { v = cut(v, 'uniform highp mat4 M;', `layout(location=3)in vec4 bi;layout(location=4)in vec4 bw;uniform highp mat4 J[${Skin.MAXB}];uniform highp int SN;uniform highp mat4 M;`); v = cut(v, 'float k=max(0.,-q.z-.35);', 'float k=max(0.,-q.z-.35);highp mat4 Z=M;if(SN>0){k*=bw.x;Z=J[int(bi.x)]*bw.x+J[int(bi.y)]*bw.y+J[int(bi.z)]*bw.z+J[int(bi.w)]*bw.w;}'); v = cut(v, 'vec4 W=M*vec4(q,1.);', 'vec4 W=Z*vec4(q,1.);'); v = cut(v, 'nn=mat3(M)*n;', 'nn=mat3(Z)*n;'); if (Skin.toon && v0 === VS) { v = cut(v, 'uniform highp int SN;', 'uniform highp int SN;uniform highp float OL;'); v = cut(v, 'gl_Position=VP*W;', 'vec4 G=VP*W;if(OL>0.){G=VP*vec4(W.xyz+normalize(nn)*OL*G.w,1.);/* 먹선을 살짝 뒤로 물려 맞닿은 면 위로 번지지 않게 한다 */G.z+=.005/G.w;}gl_Position=G;'); } }
-    if (f === FS || f === HQ_FS) { f = cut(f, 'uniform vec4 F;', 'uniform vec4 F;uniform highp int SN;'); if (f.includes('tri(lp*2.5,n,5.,.8)')) f = cut(f, 'tri(lp*2.5,n,5.,.8)', 'tri(lp*(SN>0?3.9:2.5),n,5.,SN>0?.6:.8)'); if (f.includes('float k=l==5?1.15:')) f = cut(f, 'float k=l==5?1.15:', 'float k=l==5?(SN>0?1.75:1.15):'); f = cut(f, 'N=normalize(mat3(M)*n);', 'N=SN>0?normalize(normalize(nn)+mat3(M)*(n-ll)):normalize(mat3(M)*n);'); if (Skin.toon && f0 === FS) f = toonFS(f, cut); } try { return prog.call(this, v, f); } catch (e) { /* 이 기기에서 안 되면 옛 몸으로 */ if (!Skin.on || v === v0) throw e; Skin.on = false; console.warn(e); return prog.call(this, v0, f0); }
+    if (f === FS || f === HQ_FS) { f = cut(f, 'uniform vec4 F;', 'uniform vec4 F;uniform highp int SN;'); if (f.includes('tri(lp*2.5,n,5.,.8)')) f = cut(f, 'tri(lp*2.5,n,5.,.8)', 'tri(lp*(SN>0?3.9:2.5),n,5.,SN>0?.6:.8)'); if (f.includes('float k=l==5?1.15:')) f = cut(f, 'float k=l==5?1.15:', 'float k=l==5?(SN>0?1.75:1.15):'); f = cut(f, 'N=normalize(mat3(M)*n);', 'N=SN>0?normalize(normalize(nn)+mat3(M)*(n-ll)):normalize(mat3(M)*n);'); if (Skin.toon && f0 === FS) f = toonFS(f, cut); } try { return prog.call(this, v, f, d); } catch (e) { /* 이 기기에서 안 되면 옛 몸으로 */ if (!Skin.on || v === v0) throw e; Skin.on = false; console.warn(e); return prog.call(this, v0, f0); }
   };
   /* 만화풍 빛: 밝은 쪽과 그늘을 두 단계로 나누고, 무늬 경계를 화면에서 또렷하게 자른다 */
   const toonFS = (f, cut) => {
@@ -205,11 +205,35 @@ float r2=1.-max(dot(N,V),0.);c+=(SK*.4+LC*.08)*a*smoothstep(.55,.95,r2)*(.3+.7*u
 if(K==7){float hb=dot(N,vec3(0.,.86,.5))-.8+.03*sin(atan(lp.x,lp.z)*22.);c+=(a*1.5+.02)*LC*.2*(.35+.65*li)*smoothstep(.09,.04,abs(hb));}else if(SN==2)c+=LC*(a*.5+.04)*.2*smoothstep(.86,.93,dot(N,H))*s;if(OL>0.)c=a*a*.12+vec3(.012,.006,.008);}${TWorld.lit}
 if(K==1&&TN>9){c+=LC*pow`);
   };
+  /* 만화풍은 땅·물·사물·사람·공룡·먹선을 저마다의 프로그램으로 칠한다. 한 프로그램에 모두 담으면
+     그래픽 칩이 쓰지 않는 갈래까지 계산해 느려진다. 그리는 식은 같으므로 결과는 달라지지 않는다 */
+  const SNU = 'uniform highp int SN;', FSN = 'uniform highp int SN,TN;', FOL = 'uniform highp float OL;', KU = 'uniform highp int K;', still = k => [[KU, `const int K=${k};`], [FSN, 'const int SN=0,TN=0;'], [SNU, 'const int SN=0;'], [FOL, 'const float OL=0.;']], body = [FOL, 'const float OL=0.;'], hull = [FOL + 'uniform vec3 PC[4];', 'const float OL=1.;uniform vec3 PC[4];'], TN1 = [FSN, SNU + 'const int TN=1;'];
+  const shades = R.shades; R.shades = function () {
+    if (!Skin.on || !Skin.toon) return shades.call(this); const V = {}, mk = (k, d) => { V[k] = this.prog(VS, FS, d); };
+    /* 땅과 물은 비치지도 뚫리지도 않으니 점을 버리는 구문을 빼, 가려진 곳을 칩이 미리 건너뛰게 한다 */ const solid = l => [['if(F.a<.99&&h(floor(gl_FragCoord.xy/2.))>F.a)discard;', ''], ['flat in int ly;', `const int ly=${l};`]]; mk('prop', still(0)); mk('water', [...still(1), ...solid(9)]); mk('ground', [...still(2), ...solid(0)]); mk('man', [TN1, body]); mk('dino', [[KU, 'const int K=4;'], [FSN, 'const int SN=2,TN=1;'], [SNU, 'const int SN=2;'], body]);
+    mk('ink', [TN1, hull]); if (!Skin.on) return shades.call(this); this.vars = V;
+  };
+  const face = (gl, p, u, o) => { p.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || R.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); }, INK = [];
+  /** 종류별 프로그램으로 그린다. 먹선은 몸을 다 그린 뒤에 그려, 몸에 가려진 곳은 칠하지 않는다 */
+  const paint = function (gl) {
+    const V = this.vars, E = this.eye, W = this.V, tx = 1 / this.P[0], hx = Math.hypot(1, tx); let ni = 0;
+    for (let pass = 0; pass < 2; pass++) { const n = pass ? ni : this.n; if (pass) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); }
+      for (let i = 0; i < n; i++) {
+        const it = pass ? INK[i] : this.items[i], o = it.o, k = it.k, ms = it.mesh, x = ms.x, m = it.m; /* 화면 옆이나 뒤에 있는 사람과 공룡은 칠하지 않는다. 그림자는 따로 그리므로 남는다 */ if (!pass && k > 3) { const r = (ms.r * 1.3 + .3) * Math.hypot(m[0], m[1], m[2]), z = -(W[2] * m[12] + W[6] * m[13] + W[10] * m[14] + W[14]), sx = Math.abs(W[0] * m[12] + W[4] * m[13] + W[8] * m[14] + W[12]); if (z < -r || sx - z * tx > r * hx) continue; }
+        const S = x ? ms.toon ? 2 : 1 : 0, p = pass ? V.ink : k > 3 ? S === 2 && k === 4 ? V.dino : V.man : k === 2 ? V.ground : k === 1 ? V.water : V.prop, fresh = p.no !== this.no, u = this.shade(p);
+        if (fresh && k === 2) { gl.uniform3fv(u.GP, C(World.Z.gp || World.Z.gc[2])); gl.uniform3fv(u.GS, C(World.Z.gs || World.Z.gc[3])); }
+        if (p.lk !== k) gl.uniform1i(u.K, p.lk = k); if (p.sn !== S) gl.uniform1i(u.SN, p.sn = S); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
+        if (k === 6 && p.lf !== o) face(gl, p, u, o); if (S === 2) gl.uniform3fv(u['PC[0]'], ms.toon);
+        if (pass) gl.uniform1f(u.OL, x ? .0019 : .0014); else if (k > 3 && Math.abs(it.m[12] - E[0]) + Math.abs(it.m[14] - E[2]) < 20) INK[ni++] = it;
+        gl.bindVertexArray(ms.a); if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
+      }
+    } gl.disable(gl.CULL_FACE); INK.length = 0;
+  };
   R.list = function (u, depth) {
-    const gl = this.gl; let lk = -1, sn = -1, tl = -1; if (Skin.toon && !depth && World.Z) { gl.uniform3fv(u.GP, C(World.Z.gp || World.Z.gc[2])); gl.uniform3fv(u.GS, C(World.Z.gs || World.Z.gc[3])); } const E = this.eye;
+    const gl = this.gl; if (!u) return paint.call(this, gl); let lk = -1, sn = -1;
     for (let i = 0; i < this.n; i++) {
-      const it = this.items[i], o = it.o, ms = depth && it.pal && it.mesh.lo || it.mesh, x = ms.x; if (depth && !it.s) continue; if (it.k !== lk) gl.uniform1i(u.K, lk = it.k); const S = x ? ms.toon && !depth ? 2 : 1 : 0, tn = Skin.toon && !depth && it.k >= 4 ? 1 : 0; if (tn !== tl && !depth && Skin.toon) gl.uniform1i(u.TN, tl = tn); if (S !== sn) gl.uniform1i(u.SN, sn = S); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); if (!depth) gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
-      if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (S === 2) gl.uniform3fv(u['PC[0]'], ms.toon); if (tn && Math.abs(it.m[12] - E[0]) + Math.abs(it.m[14] - E[2]) < 20) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); gl.uniform1f(u.OL, x ? .0019 : .0014); if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n); gl.uniform1f(u.OL, 0); gl.disable(gl.CULL_FACE); } if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
+      const it = this.items[i], o = it.o, ms = depth && it.pal && it.mesh.lo || it.mesh, x = ms.x; if (depth && !it.s) continue; if (it.k !== lk) gl.uniform1i(u.K, lk = it.k); const S = x ? 1 : 0; if (S !== sn) gl.uniform1i(u.SN, sn = S); gl.uniformMatrix4fv(u.M, false, it.m); if (x) gl.uniformMatrix4fv(u['J[0]'], false, it.pal); gl.uniform4f(u.B, o.ph, it.bend ? o.amp : 0, 0, 0); if (!depth) gl.uniform4f(u.F, o.r, o.g, o.b, o.a);
+      if (!depth && it.k === 6 && this.lf !== o) { this.lf = o; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, o.ft || this.TF); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(u.BK, o.bk || 0); } gl.bindVertexArray(ms.a); if (x) gl.drawElements(gl.TRIANGLES, x, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, ms.n);
     }
   };
   const setup = R.setup; R.setup = function () { setup.call(this); Skin.prepare(); };

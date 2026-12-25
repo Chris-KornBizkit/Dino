@@ -194,7 +194,7 @@ const R = {
   setup() {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE2); this.TU = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); this.TL = this.tex2(); gl.activeTexture(gl.TEXTURE4); this.TF = this.tex2(); gl.activeTexture(gl.TEXTURE0);
-    this.main = this.prog(VS, FS); this.depth = this.prog(DVS, DFS); this.sky = this.prog(SVS, SFS); this.pt = this.prog(PVS, PFS); this.bl = this.prog(SVS, QFS); this.gr = this.prog(SVS, GFS);
+    this.vars = null; this.main = null; this.shades(); this.depth = this.prog(DVS, DFS); this.sky = this.prog(SVS, SFS); this.pt = this.prog(PVS, PFS); this.bl = this.prog(SVS, QFS); this.gr = this.prog(SVS, GFS);
     this.SM = Skin.toon ? 1800 : 1400; this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.SM, this.SM);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -204,7 +204,10 @@ const R = {
     [[0, 3, 0], [1, 4, 12], [2, 1, 28]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, o); }); gl.bindVertexArray(null);
     this.V = M4.id(); this.P = M4.id(); this.VP = M4.id(); this.LV = M4.id(); this.LO = M4.id(); this.LP = M4.id(); this.I3 = new Float32Array(9);
   },
-  prog(v, f) {
+  /** 칠하기 프로그램. 여기서는 하나로 모두 칠하고, 만화풍은 skin.js 가 종류별로 나눈다 */
+  shades() { this.main = this.prog(VS, FS); },
+  /** d: [[찾을 말, 바꿀 말], ...] 셰이더의 값을 상수로 못박아 쓰지 않는 계산을 없앤다 */
+  prog(v, f, d) { if (d) for (const [a, b] of d) { v = v.replace(a, b); f = f.replace(a, b); }
     const gl = this.gl, p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error('셰이더 오류: ' + gl.getShaderInfoLog(h)); gl.attachShader(p, h); gl.deleteShader(h); }
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('셰이더 연결 오류: ' + gl.getProgramInfoLog(p));
@@ -213,7 +216,8 @@ const R = {
   mesh(d) {
     const gl = this.gl, a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24); gl.bindVertexArray(null); this.live++;
-    return { a, b, n: d.length / 10 };
+    /* 중심에서 가장 먼 점까지의 거리: 화면 밖에 있는지 가늠할 때 쓴다 */ let r = 0; for (let i = 0; i < d.length; i += 10) r = Math.max(r, d[i] * d[i] + d[i + 1] * d[i + 1] + d[i + 2] * d[i + 2]);
+    return { a, b, n: d.length / 10, r: Math.sqrt(r) };
   },
   free(m) { if (!m || !m.a) return; this.gl.deleteVertexArray(m.a); this.gl.deleteBuffer(m.b); m.a = null; this.live--; },
   /** 그리기 목록에 추가. 배열 항목은 재사용해 가비지 생성을 줄인다 */
@@ -248,13 +252,19 @@ const R = {
     let p = this.depth, u = p.u; if (redo) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.SM, this.SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(p.p); gl.uniformMatrix4fv(u.LP, false, this.LP); gl.uniform1f(u.T, this.time); gl.uniform1i(u.K, 0); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.TL); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.LF, 3);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); this.list(u, true); gl.disable(gl.POLYGON_OFFSET_FILL); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, sky ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    p = this.main; u = p.u; gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(u.S, 0); gl.uniform1i(u.U, 2); gl.uniform1i(u.LF, 3); gl.uniform1i(u.FT, 4); gl.uniform2fv(u.GL, e.gl || [0, 1]); this.lf = null;
-    gl.uniformMatrix4fv(u.VP, false, this.VP); gl.uniformMatrix4fv(u.LP, false, this.LP); gl.uniform3fv(u.E, cam.eye); gl.uniform3fv(u.L, L); gl.uniform3fv(u.LC, e.lc); gl.uniform3fv(u.SK, e.sky); gl.uniform3fv(u.GR, e.gr); gl.uniform3fv(u.FC, e.fog); gl.uniform2fv(u.FR, sky ? e.fr : [900, 999]); gl.uniform1f(u.T, this.time); if (u.CS) gl.uniform1f(u.CS, sky && !World.Z?.room ? e.cl : 0);
-    this.list(u, false);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); this.lf = null; this.now = null; this.cam = cam; this.L = L; this.out = sky; this.no = (this.no || 0) + 1;
+    if (this.vars) this.list(null, false); else this.list(this.shade(this.main), false);
     if (sky) {
       p = this.sky; u = p.u; gl.useProgram(p.p); gl.uniformMatrix3fv(u.I, false, this.I3); const t = Math.tan(cam.fov / 2); gl.uniform2f(u.A, t * w / h, t); gl.uniform3fv(u.T0, e.top); gl.uniform3fv(u.H0, e.fog); gl.uniform3fv(u.L, L); gl.uniform3fv(u.SC, e.lc); gl.uniform1f(u.T, this.time); gl.uniform1f(u.CL, e.cl);
       gl.bindVertexArray(this.sq); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+  },
+  /** 칠하기 프로그램을 고르고, 이번 장에 처음 쓰면 빛과 카메라를 알려 준다 */
+  shade(p) {
+    const gl = this.gl, u = p.u, e = this.env; if (this.now !== p) { this.now = p; gl.useProgram(p.p); } if (p.no === this.no) return u; p.no = this.no; p.lk = p.sn = p.tn = -1; p.lf = null;
+    gl.uniform1i(u.S, 0); gl.uniform1i(u.U, 2); gl.uniform1i(u.LF, 3); gl.uniform1i(u.FT, 4); gl.uniform2fv(u.GL, e.gl || [0, 1]);
+    gl.uniformMatrix4fv(u.VP, false, this.VP); gl.uniformMatrix4fv(u.LP, false, this.LP); gl.uniform3fv(u.E, this.cam.eye); gl.uniform3fv(u.L, this.L); gl.uniform3fv(u.LC, e.lc); gl.uniform3fv(u.SK, e.sky); gl.uniform3fv(u.GR, e.gr); gl.uniform3fv(u.FC, e.fog); gl.uniform2fv(u.FR, this.out ? e.fr : [900, 999]); gl.uniform1f(u.T, this.time); if (u.CS) gl.uniform1f(u.CS, this.out && !World.Z?.room ? e.cl : 0);
+    return u;
   },
   list(u, depth) {
     const gl = this.gl; let lk = -1;
