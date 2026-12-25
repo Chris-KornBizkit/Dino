@@ -14,7 +14,7 @@ const Folk = { tpl: new Map(), faces: new Map(), wait: new Map(),
   /** 몸이 준비되면 이미 서 있던 옛 모습과 초상화를 바꾼다 */
   swap(id) { for (const k of [...thumbs.keys()]) if (/^[hB]\d/.test(k)) thumbs.delete(k); if (Game.p && HERO[Game.p.hero].look.bk === id && Game.st === 'play') { Game.wearing = ''; Game.dress(); UI.hud(); } if (Game.st === 'select') Game.heroes(); },
   /** 고르지 않은 주인공의 그림과 모양을 메모리에서 치운다 */
-  keep(id) { for (const [k, T] of [...this.tpl]) if (k !== id) { R.free(T.hi); R.free(T.lo); for (const t of T.tex) R.gl.deleteTexture(t); const f = this.faces.get(k); if (f) R.gl.deleteTexture(f); this.faces.delete(k); this.tpl.delete(k); this.wait.delete(k); } },
+  keep(id) { for (const [k, T] of [...this.tpl]) if (k !== id) { for (const m of [T.hi, T.lo]) { for (const b of m.xb) R.gl.deleteBuffer(b); R.free(m); } for (const t of T.tex) R.gl.deleteTexture(t); const f = this.faces.get(k); if (f) R.gl.deleteTexture(f); this.faces.delete(k); this.tpl.delete(k); this.wait.delete(k); } },
   WR: { club: [-.5, 0, 0], sword: [-.55, 0, 0], axe: [-.5, 0, 0], twin: [-.5, 0, 0], boomerang: [-.2, 0, .3], spear: [-1.25, 0, 0], staff: [-1.38, 0, 0], flute: [-.35, 0, 0], sling: [-.4, 0, 0] },
   /** 뼈대: 보이지 않는 마디에 무기만 달려 있다 */
   frame(L, T, wp, tier) {
