@@ -12,7 +12,7 @@ const Shell = {
   /** 뒤로 가기: 열린 창을 위에서부터 하나씩 닫고, 닫을 것이 없으면 끝낼지 묻는다 */
   back() {
     const up = q => !$(q).hidden;
-    if (up('#ask')) return UI.acts.askN(); if (up('#load') || Game.busy) return; if (up('#talk')) return UI.acts.talkOk(); if (UI.sheetOn) return UI.close(); if (up('#story')) return UI.acts.skip();
+    if (up('#ask')) return UI.acts.askN(); if (up('#load') || Game.busy) return; if (up('#talk')) return UI.acts.talkOk(); if (UI.sheetOn) return UI.acts.sheetBack(); if (up('#story')) return UI.acts.skip();
     if (Battle.on) return UI.toast('전투가 끝난 뒤에 나갈 수 있습니다');
     UI.ask('게임을 끝낼까요? 지금까지의 기록은 저장됩니다.', '끝내기', '계속하기', () => { Game.save(); const A = this.app(); if (A) A.exitApp(); });
   }

@@ -1,14 +1,15 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
 //   app     휴대폰 앱의 뒤로 가기와 고화질 설정이 안전하게 켜지고 꺼지는지
+//   ui      한 번 눌러 공격, 상대 바꾸기, 약으로 회복, 좋은 장비, 지도 이동
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -38,6 +39,20 @@ const T = {
     ok(await g.p.evaluate(() => HQ.on) && await key() === '1', '다시 열면 켜져 있음'); ok(await g.p.evaluate(() => Game.saved.lv) === 10, '다시 열어도 기록 유지');
     await g.p.evaluate(() => { HQ.PXL = 1e6; HQ.slower(); HQ.slower(); }); ok(await g.p.evaluate(() => !HQ.on) && await key() === '0', '느리면 해상도를 낮춘 뒤 끔');
     await g.p.evaluate(() => localStorage.setItem('moonfeather.hq', 'try')); await again(); ok(await g.p.evaluate(() => !HQ.on && HQ.fell) && await key() === '0', '켜다가 죽었으면 다음에는 끄고 시작'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
+  },
+  async ui() {
+    const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save)), { p, step, until } = g; await p.click('#cont'); await step(10); await p.waitForFunction(() => !Game.busy && Game.st === 'play');
+    const r = await p.evaluate(() => {
+      const P = Game.p, o = []; P.meet = 2; P.bag = { berry: 5, honey: 1, revive: 1 }; Game.healAll(); P.hp = 5; P.team[0].hp = 0; const n = P.bag.berry + P.bag.honey; Game.quickHeal(); o.push(P.hp >= heroStat(P).hp * .85 && P.team[0].hp > 0 && P.bag.revive === 0 && P.bag.berry + P.bag.honey < n); const b = JSON.stringify(P.bag); Game.healAll(); Game.quickHeal(); o.push(JSON.stringify(P.bag) === b);
+      P.lv = 10; P.eq = { w: 'w1-spear', a: 'a2', c: null }; P.gear = ['w2-axe', 'w2-spear', 'w3-spear', 'a1', 'c1']; const all = () => [...P.gear, ...Object.values(P.eq)].filter(Boolean).sort().join(); const a = all(); Game.equipBest(); o.push(P.eq.w === 'w2-spear' && P.eq.a === 'a2' && P.eq.c === 'c1' && !Game.better().length); o.push(all() !== a ? false : P.gear.length === 4);
+      P.free = 9; const s = Object.values(P.pts).reduce((x, y) => x + y); Game.autoPts(); o.push(P.free === 0 && Object.values(P.pts).reduce((x, y) => x + y) === s + 9); return o;
+    }); ['약으로 회복하고 쓰러진 공룡 일으키기', '다친 곳이 없으면 약을 쓰지 않음', '레벨에 맞고 같은 종류인 가장 좋은 장비 착용', '바꿔 낀 장비는 가방에 남음', '능력 점수 추천대로 나누기'].forEach((m, i) => ok(r[i], m));
+    await p.click('#mapW'); ok(await p.evaluate(() => UI.sheetOn && !!$('#bigMap')), '작은 지도를 누르면 큰 지도'); await p.click('.go [data-a=goto]'); ok(await p.evaluate(() => !UI.sheetOn && !!Game.route), '고른 곳으로 걸어감'); await step(2); await p.click('#act'); ok(await p.evaluate(() => !Game.route || !!UI.sheetOn || Battle.on), '큰 단추로 멈추기');
+    await p.click('#dock [data-v=bag]'); await p.click('#tabs [data-v=dex]'); await p.evaluate(() => UI.dexv(0)); if (await p.evaluate(() => !!UI.backTo)) await p.click('#sheetK'); ok(await p.evaluate(() => UI.tab === 'dex' && UI.sheetOn && !UI.backTo), '아래 메뉴로 오가고 뒤로 돌아오기'); await p.click('#sheetX');
+    await p.evaluate(() => { Game.p.opt.auto = false; Game.p.opt.notime = true; Game.healAll(); World.id !== 'field' && World.load('field'); Game.startBattle({ sp: 0, lv: 9, lord: { i: 0, ...World.Z.lord } }); Battle.units.forEach(u => { u.ct = u.hero ? 0 : 9999; if (u.foe) u.hp = u.st.hp = 900; }); }); await until(() => !!UI.cmdDone);
+    const q = await p.evaluate(() => { const t = Battle.E().find(u => u !== UI.sel), a = R.project(t.pos[0], t.pos[1] + .7 * t.sc, t.pos[2], {}); return { x: a.x, y: a.y, n: Battle.units.indexOf(t) }; }); await p.touchscreen.tap(q.x, q.y); ok(await p.evaluate(n => UI.sel === Battle.units[n], q.n), '적을 누르면 상대가 바뀜');
+    ok(await p.evaluate(() => { const W = innerWidth; return Battle.E().concat(Battle.A()).every(u => { const a = R.project(u.pos[0], u.pos[1] + .5, u.pos[2], {}); return a.x > 0 && a.x < W; }); }), '싸우는 이들이 모두 화면 안에 있음');
+    await p.click('#cmd .atk'); ok(await p.evaluate(() => !UI.cmdDone), '공격은 한 번만 누르면 됨'); await step(60); ok(await p.evaluate(n => Battle.units.filter(u => u.foe).every((u, i) => u === Battle.units[n] || u.hp === 900), q.n), '고른 상대만 맞음'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
   },
   async save() {
     const fx = JSON.parse(readFileSync(new URL('./fixtures/save-v0.2-lv10.json', import.meta.url))), g = await open(JSON.stringify(fx.save));

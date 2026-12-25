@@ -4,7 +4,7 @@ const KEY = 'moonfeather.save.v1';
 const Input = { x: 0, y: 0, keys: new Set(), stick: null, cam: null, pts: new Map(), pinch: 0 };
 const Game = {
   st: 'title', p: null, wild: [], yaw: 0, pitch: .3, dist: 6.6, route: null, ride: false, cam: { eye: [0, 6, 12], at: [0, 1, 0], fov: .9, shift: 0, sh: 24 }, safe: 0, busy: false, t: 0, sel: 0,
-  fresh(hero, name) { return { v: 1, hero, name, lv: 1, exp: 0, hp: 999, pts: { atk: 0, def: 0, spd: 0, hp: 0 }, free: 0, gold: 60, bank: 0, eq: { w: null, a: null, c: null }, gear: [], bag: { berry: 3, reed: 2 }, team: [], ranch: [], dex: {}, quest: 0, stats: { win: 0, tame: 0, talk: 0 }, lords: [0, 0, 0], ended: false, meet: 0, opt: { sound: true, music: true, auto: false, fast: false, easy: false, notime: false, low: false }, zone: 'village', pos: [0, 24, PI] }; },
+  fresh(hero, name) { return { v: 1, hero, name, lv: 1, exp: 0, hp: 999, pts: { atk: 0, def: 0, spd: 0, hp: 0 }, free: 0, gold: 60, bank: 0, eq: { w: null, a: null, c: null }, gear: [], bag: { berry: 3, reed: 2 }, team: [], ranch: [], dex: {}, quest: 0, stats: { win: 0, tame: 0, talk: 0 }, lords: [0, 0, 0], ended: false, meet: 0, opt: { sound: true, music: true, auto: false, fast: false, easy: false, notime: false, low: false, vib: true }, zone: 'village', pos: [0, 24, PI] }; },
   /** 외부에서 들어온 저장 데이터를 허용된 값만 골라 다시 만든다 */
   sanitize(o) {
     try {
@@ -24,11 +24,11 @@ const Game = {
   applyOpt() { const o = this.p.opt; Snd.on = o.sound; Snd.music = o.music; R.post = !o.low; R.scale = o.low ? .7 : 1; },
 
   /* ---- 시작 흐름 ---- */
-  boot() { World.load('village'); this.saved = this.load(); $('#cont').hidden = !this.saved; $('#newG').className = this.saved ? 'gh' : 'pri'; this.st = 'title'; UI.show('#title', true); UI.show('#load', false); },
+  boot() { World.load('village'); this.saved = this.load(); const s = this.saved; $('#cont').hidden = !s; if (s) $('#cont').innerHTML = `이어하기<small>${esc(s.name)} Lv ${s.lv} · ${ZONES[s.zone].n}</small>`; $('#newG').className = this.saved ? 'gh' : 'pri'; this.st = 'title'; UI.show('#title', true); UI.show('#load', false); },
   intro() { const go = () => { UI.show('#title', false); this.st = 'intro'; Snd.mood = 'snow'; $('#storyT').innerHTML = STORY.map(s => `<p>${s}</p>`).join(''); UI.show('#story', true); const el = $('#storyT'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; el.onanimationend = () => this.select(); }; this.saved ? UI.ask('새로 시작하면 지금 기록이 지워집니다.', '새로 시작', '취소', go) : go(); },
   select() { if (this.st !== 'intro') return; UI.show('#story', false); this.st = 'select'; Snd.mood = 'village'; $('#heroes').innerHTML = HERO.map((h, i) => `<button data-a="pickHero" data-v="${i}"><img src="${heroThumb(i)}" alt=""><b>${h.n}</b></button>`).join(''); UI.show('#select', true); this.pickHero(0); },
   pickHero(i) { this.sel = i; const h = HERO[i], N = ['공격', '방어', '순발', '체력']; this.selM = newHuman(h.look, h.wp); this.selM.still = 1; this.selT = 0; document.querySelectorAll('#heroes button').forEach((b, j) => b.classList.toggle('on', j === i)); $('#heroI').innerHTML = `<h2>${h.n} <small>${h.job}</small></h2><p>${h.d}. ${h.perk}.</p><div class="gr">${h.g.map((v, k) => `<div><span>${N[k]}</span>${bar(k === 3 ? v - 8 : v, k === 3 ? 4 : 3, 'g' + k)}<b>${v.toFixed(1)}</b></div>`).join('')}</div>`; const n = $('#hname'); if (!n.dataset.t) n.value = h.n; },
-  begin() { const n = $('#hname').value.trim().slice(0, 8) || HERO[this.sel].n; this.p = this.fresh(this.sel, n); this.p.hp = heroStat(this.p).hp; UI.show('#select', false); this.selM = null; this.applyOpt(); this.enter('village', [0, 24, PI]); UI.toast('왼쪽 아래를 끌면 움직입니다'); setTimeout(() => UI.toast('땅을 누르면 그곳까지 걸어갑니다'), 2600); setTimeout(() => UI.toast('임무 칸을 누르면 목적지까지 데려다줍니다'), 5400); },
+  begin() { const n = $('#hname').value.trim().slice(0, 8) || HERO[this.sel].n; this.p = this.fresh(this.sel, n); this.p.hp = heroStat(this.p).hp; UI.show('#select', false); this.selM = null; this.applyOpt(); this.enter('village', [0, 24, PI]); UI.toast('왼쪽 아래를 끌면 움직입니다'); setTimeout(() => UI.toast('땅을 누르면 그곳까지 걸어갑니다'), 2600); setTimeout(() => UI.toast('오른쪽 큰 단추를 누르면 임무 장소로 데려다줍니다'), 5400); },
   resume() { this.p = this.saved; UI.show('#title', false); this.applyOpt(); this.enter(this.p.zone, this.p.pos); },
   enter(z, pos) {
     if (World.id !== z || !World.Z) World.load(z); const p = this.p; this.st = 'play'; this.pc = { x: pos[0], z: pos[1], y: 0, ry: pos[2], mv: 0 }; this.pc.y = groundH(World.Z, pos[0], pos[1]); if (!World.reach[World.cell(pos[0], pos[1])]) World.rescue(this.pc); this.wearing = ''; this.dress(); if (!World.Z.town) for (const q of SP) if (q.z === z) dinoTemplate(q.id); this.pet = null; this.yaw = pos[2] + PI; this.safe = 3; this.route = null; if (this.guide) setTimeout(() => this.guide && this.goQuest(), 500); Snd.mood = z; this.wild = [];
@@ -54,6 +54,17 @@ const Game = {
     this.wild = this.wild.filter(w => w !== this.fw || (res !== 'win' && w.lord)); this.fw = null; this.safe = 3; Snd.mood = World.id; this.pet = null; this.checkQuest(!!log.lord);
     if (res === 'lose') { this.healAll(); UI.hud(); this.go('village', [9, 17, .6]); return; } if (log.lord) UI.talk('달조각', `${log.lord}의 눈에서 차가운 빛이 빠져나와 맑은 조각이 되었다. 기억을 되찾은 공룡이 당신 곁으로 다가온다.`, () => this.ending()); UI.hud(); this.save();
   },
+  /** 가방의 약으로 다친 순서대로 회복한다. 되살이풀은 쓰러진 공룡에게 먼저 쓴다 */
+  quickHeal() {
+    const p = this.p, L = [{ g: () => p.hp, m: heroStat(p).hp, s: v => p.hp = v }, ...p.team.map(d => ({ g: () => d.hp, m: dinoStat(d).hp, s: v => d.hp = v }))], use = {}, eat = k => { p.bag[k]--; use[k] = (use[k] || 0) + 1; }; if (L.every(o => o.g() >= o.m)) return UI.toast('모두 건강합니다');
+    for (const o of L) { if (o.g() <= 0) { if (!(p.bag.revive > 0)) continue; eat('revive'); o.s(Math.round(o.m * ITEMS.revive.rev)); } while (o.g() < o.m * .85) { const need = o.m - o.g(), k = p.bag.honey > 0 && (need > 200 || !(p.bag.berry > 0)) ? 'honey' : p.bag.berry > 0 ? 'berry' : ''; if (!k) break; eat(k); o.s(Math.min(o.m, o.g() + ITEMS[k].heal)); } }
+    const t = Object.keys(use).map(k => `${ITEMS[k].n} ${use[k]}개`); if (!t.length) return UI.toast(L.some(o => o.g() < o.m * .85) ? '쓸 수 있는 약이 없습니다. 잡화 상점에서 살 수 있습니다' : '아직 약을 쓸 만큼 다치지 않았습니다'); Snd.play('heal'); UI.buzz(20); if (this.pc) FX.rise([this.pc.x, this.pc.y + .2, this.pc.z], '#8fe07a', 20); UI.toast(t.join(', ') + '를 썼습니다'); this.save();
+  },
+  /** 지금보다 좋은 여분 장비의 자리. 무기는 손에 든 것과 같은 종류만 고른다 */
+  better() { const p = this.p, wk = weaponOf(p).k, o = []; for (const t of ['w', 'a', 'c']) { let b = -1, v = p.eq[t] ? GEAR[p.eq[t]].v : 0; p.gear.forEach((g, i) => { const G = GEAR[g]; if (G.t === t && G.lv <= p.lv && G.v > v && (t !== 'w' || (G.k || HERO[p.hero].wp) === wk)) { b = i; v = G.v; } }); if (b >= 0) o.push(b); } return o; },
+  equipBest() { const p = this.p; for (let n = 0; n < 3; n++) { const i = this.better()[0]; if (i === undefined) break; const g = p.gear.splice(i, 1)[0], t = GEAR[g].t; if (p.eq[t]) p.gear.push(p.eq[t]); p.eq[t] = g; } },
+  /** 남은 능력 점수를 캐릭터의 성장률에 비례하게 나눈다 */
+  autoPts() { const p = this.p, g = HERO[p.hero].g, w = { atk: g[0], def: g[1], spd: g[2], hp: 1.2 }; while (p.free > 0) { let b = 'atk'; for (const k in w) if (w[k] / (p.pts[k] + 1) > w[b] / (p.pts[b] + 1)) b = k; p.free--; p.pts[b]++; if (b === 'hp') p.hp += 5; } },
   healAll() { const p = this.p; p.hp = heroStat(p).hp; for (const d of p.team) d.hp = dinoStat(d).hp; },
   qProg() { const p = this.p, q = QUESTS[p.quest]; if (!q) return 0; const k = q.k; if (k === 'mount') return SP.filter(s => s.z === 'mount' && p.dex[s.id]).length; if (k === 'kinds') return Object.values(p.dex).filter(v => v === 2).length; if (k.startsWith('lord')) return p.lords[+k[4]]; return p.stats[k]; },
   /** later: 다른 대사가 먼저 나올 때는 엔딩을 그 뒤로 미룬다 */
@@ -74,7 +85,7 @@ const Game = {
     const V = R.V, t = Math.tan(this.cam.fov / 2), nx = (sx / R.cv.clientWidth * 2 - 1) * t * R.W / R.H, ny = (1 - sy / R.cv.clientHeight * 2) * t, d = vnorm([V[0] * nx + V[1] * ny - V[2], V[4] * nx + V[5] * ny - V[6], V[8] * nx + V[9] * ny - V[10]]), e = this.cam.eye; for (let s = 1; s < 60; s += .4) { const x = e[0] + d[0] * s, y = e[1] + d[1] * s, z = e[2] + d[2] * s; if (Math.max(Math.abs(x), Math.abs(z)) > World.Z.half) return; if (y < groundH(World.Z, x, z)) { FX.rise([x, y, z], '#ffce7a', 8); return this.walkTo(x, z); } }
   },
   toggleRide() { if (!this.pet) return UI.toast('함께 걷는 공룡이 있어야 합니다'); this.ride = !this.ride; Snd.play('buff'); FX.burst([this.pc.x, this.pc.y + .3, this.pc.z], '#c9a873', 14, 2, .2, -3); UI.rideBtn(); },
-  interact() { if (!this.near && this.foe) return this.startBattle(this.foe); const n = this.near; if (!n) return; n.m.t += 1; if (n.s.id !== 'chief') return UI.shop(n.s); const p = this.p, q = p.quest; UI.talk(n.s.n, NPCSAY(q), () => { if (!p.stats.talk) { p.stats.talk = 1; const d = makeDino(0, 2); p.team.push(d); p.dex[0] = 2; Snd.play('tame'); UI.toast('풀콩이가 함께하게 되었습니다'); this.checkQuest(); UI.hud(); this.save(); } }); },
+  interact() { if (!this.near && this.foe) return this.startBattle(this.foe); const n = this.near; if (!n) return; n.m.t += 1; if (n.s.id !== 'chief') return UI.shop(n.s); const p = this.p, q = p.quest; UI.talk(n.s.n, NPCSAY(q), () => { if (!p.stats.talk) { p.stats.talk = 1; const d = makeDino(0, 2); p.team.push(d); p.dex[0] = 2; Snd.play('tame'); UI.toast('풀콩이가 함께하게 되었습니다'); this.checkQuest(); UI.hud(); this.save(); } }, n.s); },
 
   /* ---- 매 프레임 ---- */
   update(dt) {
@@ -115,7 +126,7 @@ const Game = {
       if (d < fd && !this.safe) { fd = d; this.foe = w; } if (d < (rt && rt.w === w ? 2.6 : .8) + w.s * .6 && !lock && (w.lord ? this.safe < 1 : !this.safe)) { if (this.p.meet !== 2 || w.lord || (rt && rt.w === w)) { if (rt && rt.w === w) this.startBattle(w); else this.meet(w); return c.at; } }
     }
     UI.hideTags(tag); if (!Z.town && !lock && this.wild.length < 10 && (this.sp = (this.sp || 0) + dt) > 2.5) { this.sp = 0; this.spawn(); }
-    const btn = $('#act'), bt = this.near ? this.near.s.n : this.foe ? '겨루기' : ''; if (btn.hidden === !!bt) btn.hidden = !bt; if (bt && btn.textContent !== bt) btn.textContent = bt;
+    UI.actBtn(this.near ? (this.near.s.id === 'chief' ? 'npc' : 'shop') : this.foe ? 'foe' : this.route ? 'stop' : 'go');
     const D = this.dist * (this.ride ? 1.35 : 1), cp = Math.cos(this.pitch); c.fov = (asp < 1 ? .98 : .82) + (this.ride ? mv * .06 : 0); c.shift = asp < 1 ? .1 : 0; c.sh = 22; c.at[0] = P.x; c.at[1] = P.sy + 1.35 + (this.ride ? .7 : 0); c.at[2] = P.z; c.eye[0] = P.x + Math.sin(this.yaw) * cp * D; c.eye[2] = P.z + Math.cos(this.yaw) * cp * D; c.eye[1] = Math.max(P.sy + 1.35 + Math.sin(this.pitch) * D, groundH(Z, c.eye[0], c.eye[2]) + .6);
     if ((this.mt = (this.mt || 0) + dt) > .15) { this.mt = 0; this.minimap(); } if ((this.sv = (this.sv || 0) + dt) > 20) { this.sv = 0; this.save(); } return c.at;
   },
