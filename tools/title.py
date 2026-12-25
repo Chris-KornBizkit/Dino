@@ -27,5 +27,12 @@ sky = p[:, LEFT + 196:LEFT + 222].mean(1, keepdims=True).repeat(w.width, 1)
 m = np.zeros((H, w.width))
 m[:720 - TOP, 28:LEFT + 175] = 255
 m = np.asarray(Image.fromarray(m.astype('uint8')).filter(ImageFilter.GaussianBlur(14))).astype(float)[..., None] / 255
-Image.fromarray((p * (1 - m) + sky * m).round().astype('uint8')).save(OUT / 'title-wide.webp', quality=84, method=6)
+p = p * (1 - m) + sky * m
+# 구름 둘레에 남은 부채꼴 빛줄기도 지운다 (욱일기처럼 보인다). 구름은 하늘보다 훨씬 희므로 옅게 밝은 곳만 하늘색으로 되돌린다
+Y0, Y1 = 150, 345
+box = np.zeros((H, w.width)); box[Y0:Y1, 0:LEFT + 215] = 255
+box = np.asarray(Image.fromarray(box.astype('uint8')).filter(ImageFilter.GaussianBlur(10))).astype(float) / 255
+white = np.clip((p[..., 0] - sky[..., 0] - 55) / 45, 0, 1) * np.clip((np.arange(H)[:, None] - 244) / 8, 0, 1)
+k = (box * (1 - white))[..., None]
+Image.fromarray((p * (1 - k) + sky * k).round().astype('uint8')).save(OUT / 'title-wide.webp', quality=84, method=6)
 print('제목 그림을 만들었습니다')

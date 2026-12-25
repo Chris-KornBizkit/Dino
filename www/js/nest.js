@@ -10,7 +10,7 @@ const Nest = {
   hatch(i) {
     const p = Game.p, e = p.eggs[i]; if (!e || e.w > 0) return; if (p.team.length >= 5 && p.ranch.length >= RANCH_MAX) return UI.toast('우리가 가득 차서 알을 깨울 수 없습니다');
     p.eggs.splice(i, 1); const d = makeDino(e.sp, 1, { g: e.g }); if (e.x) d.x = e.x; const first = p.dex[e.sp] !== 2; p.dex[e.sp] = 2; (p.team.length < 5 ? p.team : p.ranch).push(d); Game.save(); const S = SP[d.sp], at = p.team.includes(d);
-    UI.sheet('새 친구', `<div class="big hatch" style="--c:${ELEM[S.e].c}"><img src="${thumb(d.sp, 1)}" alt=""><i>${ic('egg')}</i></div><p class="mid"><b>${S.n}</b> ${elemTag(S.e)} Lv 1 <i class="rk r${gradeOf(d)}">${gradeOf(d)}</i></p><p class="hint">${at ? '함께 다니는 공룡이 되었습니다.' : '다섯 마리가 가득 차서 공룡 우리로 갔습니다.'}</p><h3>레벨당 성장률</h3>${UI.growth(d)}${d.x ? `<h3>물려받은 기술</h3>${UI.skRow(d.x, '기운 ' + SKILLS[d.x].cost)}` : ''}<div class="btns"><button data-a="${at ? 'dino' : 'rdino'}" data-v="${d.u}" class="pri">자세히 보기</button></div>`, { back: ['tab', 'team'] });
+    UI.sheet('새 친구', `<div class="big hatch"><img src="${thumb(d.sp, 1)}" alt=""><i>${ic('egg')}</i></div><p class="mid"><b>${S.n}</b> ${elemTag(S.e)} Lv 1 <i class="rk r${gradeOf(d)}">${gradeOf(d)}</i></p><p class="hint">${at ? '함께 다니는 공룡이 되었습니다.' : '다섯 마리가 가득 차서 공룡 우리로 갔습니다.'}</p><h3>레벨당 성장률</h3>${UI.growth(d)}${d.x ? `<h3>물려받은 기술</h3>${UI.skRow(d.x, '기운 ' + SKILLS[d.x].cost)}` : ''}<div class="btns"><button data-a="${at ? 'dino' : 'rdino'}" data-v="${d.u}" class="pri">자세히 보기</button></div>`, { back: ['tab', 'team'] });
     Snd.play('tame'); UI.buzz(40); if (first) setTimeout(() => UI.toast(`도감에 ${S.n} 등록`), 1800); Story.on('hatch', '', [d.sp]); Game.checkQuest();
   },
   /** 공룡 메뉴에 보이는 둥지 */
