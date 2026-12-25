@@ -42,6 +42,7 @@ function groundH(Z, x, z) {
   let h = Z.h(x, z); const e = Math.max(Math.abs(x), Math.abs(z)) - Z.half + 9;
   if (e > 0 && !Z.town) { let o = 1; for (const q of Z.exits) o = Math.min(o, smooth(4, 11, Math.abs(q.x) > Math.abs(q.z) ? Math.abs(z - q.z) : Math.abs(x - q.x))); h += smooth(0, 15, e) * (7 + noise(x * .13, z * .13) * 9) * o; } return h;
 }
+const nearer = (a, b) => a.d - b.d;
 const World = {
   Z: null, id: '', chunks: [], cols: [], extra: [], doors: [], smoke: [], gems: {},
   dispose() { for (const c of this.chunks) R.free(c.m); this.chunks.length = 0; this.cols.length = 0; this.doors.length = this.smoke.length = 0; this.fires = null; this.arena = this.disposeArena(); if (this.water) R.free(this.water); this.water = null; if (this.jar) { R.free(this.jar); this.jar = null; } for (const k in this.gems) R.free(this.gems[k]); this.gems = {}; },
@@ -105,9 +106,9 @@ const World = {
     for (let i = 0; i < 46; i++) { const t = r(TAU), d = Z.pond[2] + r(-2.2, .6), x = Z.pond[0] + Math.cos(t) * d, z = Z.pond[1] + Math.sin(t) * d; put(x, z, 0, 1, g => { for (let k = 0; k < 4; k++) { const a = r(-.25, .25), b = r(-.25, .25); g.cyl([a, -.2, b], [a * 1.4, r(1, 1.5), b * 1.4], Skin.toon ? .034 : .022, .015, '#6f9a45', 4, .6); g.cyl([a * 1.4, 1.1, b * 1.4], [a * 1.45, 1.4, b * 1.45], .05, .05, '#8a5c38', 5, .7); } }, 0, true); }
   },
   mount(Z, put, scatter, r) {
-    scatter(75, 1.5, (x, z) => put(x, z, r(TAU), r(1, 2.8), g => Prop.rock(g, r, pick2(r, ['#7d4a34', '#8f6246', '#643626']), .85), 1.1)); scatter(52, 1.6, (x, z) => put(x, z, r(TAU), r(.9, 1.5), g => Prop.pine(g, r, '#2c3522', '#6f6a34'), .5)); scatter(14, 2, (x, z) => put(x, z, r(TAU), r(1.2, 2.1), g => { for (let i = 0; i < 5; i++) g.at(r(-.12, .12), Skin.toon ? [0, 1.15, 2.15, 2.95, 3.55][i] : i * 1.05, r(-.12, .12), r(TAU), 1, q => Prop.rock(q, r, i % 2 ? '#c98f5a' : '#a85f3f', 1.15 - i * .16)); }, 1.6));
+    scatter(75, 1.5, (x, z) => put(x, z, r(TAU), r(1, 2.8), g => Prop.rock(g, r, pick2(r, Skin.toon ? ['#a3664a', '#b57d58', '#8a4d38'] : ['#7d4a34', '#8f6246', '#643626']), .85), 1.1)); scatter(52, 1.6, (x, z) => put(x, z, r(TAU), r(.9, 1.5), g => Prop.pine(g, r, '#2c3522', '#6f6a34'), .5)); scatter(14, 2, (x, z) => put(x, z, r(TAU), r(1.2, 2.1), g => { for (let i = 0; i < 5; i++) g.at(r(-.12, .12), Skin.toon ? [0, 1.15, 2.15, 2.95, 3.55][i] : i * 1.05, r(-.12, .12), r(TAU), 1, q => Prop.rock(q, r, i % 2 ? '#c98f5a' : '#a85f3f', 1.15 - i * .16)); }, 1.6));
     for (const [x, z, k] of [[-46, -34, 2], [-10, -34, 1.7], [30, -46, 1.9], [30, 24, 1.6], [-34, 34, 2], [60, 18, 1.7], [-52, 22, 1.5]]) if (Z.path(x, z) > 2.9 * k) put(x, z, r(TAU), k, g => Prop.cliff(g, r, '#8a5840'), 2.9 * k);
-    for (const [x, z, a] of [[-34, -1.5, PI / 2], [6, 34, 0]]) { put(x, z, a, 1.7, g => Prop.arch(g, r, '#8a5840')); for (const q of [-1, 1]) this.cols.push({ x: x + q * 4.4 * Math.cos(a), z: z - q * 4.4 * Math.sin(a), r: 1.7 }); } scatter(10, 1.6, (x, z) => put(x, z, r(TAU), 1.1, g => Prop.log(g, r), 1.1)); scatter(6, 2, (x, z) => put(x, z, r(TAU), 1.15, g => Prop.nest(g, r), 1.1)); scatter(80, .8, (x, z) => put(x, z, r(TAU), r(.7, 1.2), g => Prop.bush(g, r, '#5a4a26', '#b09048'), 0, true));
+    for (const [x, z, a] of [[-34, -1.5, PI / 2], [6, 34, 0]]) { put(x, z, a, 1.7, g => Prop.arch(g, r, Skin.toon ? '#a9694a' : '#8a5840')); for (const q of [-1, 1]) this.cols.push({ x: x + q * 4.4 * Math.cos(a), z: z - q * 4.4 * Math.sin(a), r: 1.7 }); } scatter(10, 1.6, (x, z) => put(x, z, r(TAU), 1.1, g => Prop.log(g, r), 1.1)); scatter(6, 2, (x, z) => put(x, z, r(TAU), 1.15, g => Prop.nest(g, r), 1.1)); scatter(80, .8, (x, z) => put(x, z, r(TAU), r(.7, 1.2), g => Prop.bush(g, r, '#5a4a26', '#b09048'), 0, true));
     scatter(1300, .3, (x, z) => put(x, z, 0, r(.8, 1.3), g => Prop.tuft(g, r, '#6f4a2c', '#c4a060', .46), 0, true)); scatter(60, .6, (x, z) => put(x, z, r(TAU), r(.7, 1.3), g => { for (let i = 0; i < 3; i++) g.at(r(-.25, .25), 0, r(-.25, .25), 0, 1, q => { q.ball([0, .3, 0], [.18, .36, .18], '#6d8b4a', 8); q.ball([0, .66, 0], .07, '#e0587a', 6); }); }, 0, true));
     scatter(16, .8, (x, z) => put(x, z, 0, r(.8, 1.3), g => { g.cyl([0, -.2, 0], [0, .55, 0], .8, .35, '#5a3428', 9); g.cyl([0, .5, 0], [0, .57, 0], .3, .3, '#ff7a2a', 9, -1); }, .8)); put(20, 24, 1.1, 1.5, g => Prop.bones(g));
   },
@@ -125,9 +126,10 @@ const World = {
     for (let i = 0; i < 420; i++) { const a = r(TAU), d = 3 + Math.sqrt(r()) * 13, x = Math.cos(a) * d, z = Math.sin(a) * d; g.at(x, arenaH(x, z), z, 0, 1, q => Z.id === 'field' && r() < .2 ? Prop.flower(q, r, pick2(r, ['#f7f2e4', '#f2b84c', '#e0705a'])) : Prop.tuft(q, r, c[0], c[1], .36)); } t.push({ m: g.mesh(), k: 0, x: 0, z: 0, r: 999, s: true }); this.arena = t;
   },
   draw(cam) {
-    const e = cam.eye, fx = cam.at[0] - e[0], fz = cam.at[2] - e[2], l = Math.hypot(fx, fz) || 1, ux = fx / l, uz = fz / l, far = this.Z.env.fr[1] + 2, tan = Math.tan(cam.fov / 2) * Math.max(.75, (R.W / R.H) || 1) * 1.12, gd = R.post ? 48 : 30;
+    const e = cam.eye, fx = cam.at[0] - e[0], fz = cam.at[2] - e[2], l = Math.hypot(fx, fz) || 1, ux = fx / l, uz = fz / l, far = this.Z.env.fr[1] + 2, tan = Math.tan(cam.fov / 2) * Math.max(.75, (R.W / R.H) || 1) * 1.12, gd = R.post ? 48 : 30, V = this.vis || (this.vis = []); let n = 0;
     /* 시야 밖·먼 풀숲은 그리지 않는다 */
-    for (const c of this.battle ? this.arena : this.chunks) { /* 카메라가 밖에 있는 벽은 숨긴다 */ if (c.w && e[0] * c.w[0] + e[2] * c.w[1] > c.w[2] - .1) continue; const dx = c.x - e[0], dz = c.z - e[2], d = Math.hypot(dx, dz), z = dx * ux + dz * uz, x = Math.abs(dx * uz - dz * ux); if (c.r < 900 && (d - c.r > (c.g ? gd : far) || z < -c.r || (d > c.r && x > z * tan + c.r * 1.25))) continue; R.draw(c.m, IDM, null, c.k, c.s && d - c.r < (R.post ? 24 : 14)); }
+    for (const c of this.battle ? this.arena : this.chunks) { /* 카메라가 밖에 있는 벽은 숨긴다 */ if (c.w && e[0] * c.w[0] + e[2] * c.w[1] > c.w[2] - .1) continue; const dx = c.x - e[0], dz = c.z - e[2], d = Math.hypot(dx, dz), z = dx * ux + dz * uz, x = Math.abs(dx * uz - dz * ux); if (c.r < 900 && (d - c.r > (c.g ? gd : far) || z < -c.r || (d > c.r && x > z * tan + c.r * 1.25))) continue; /* 가까운 것부터, 땅은 맨 나중에 그려 가려질 곳을 칠하지 않는다 */ c.d = c.k === 2 ? 1e4 + d : c.r > 900 ? 9e3 : d - c.r; c.sh = c.s && d - c.r < (R.post ? 24 : 14); V[n++] = c; }
+    V.length = n; V.sort(nearer); for (let i = 0; i < n; i++) R.draw(V[i].m, IDM, null, V[i].k, V[i].sh); V.length = 0;
     if (this.water && !this.battle) R.draw(this.water, IDM, null, 1, false);
   },
   /* ---- 길찾기: 2m 격자에서 최단 경로를 구한다 ---- */

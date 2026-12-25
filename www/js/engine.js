@@ -195,7 +195,7 @@ const R = {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE2); this.TU = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); this.TL = this.tex2(); gl.activeTexture(gl.TEXTURE4); this.TF = this.tex2(); gl.activeTexture(gl.TEXTURE0);
     this.main = this.prog(VS, FS); this.depth = this.prog(DVS, DFS); this.sky = this.prog(SVS, SFS); this.pt = this.prog(PVS, PFS); this.bl = this.prog(SVS, QFS); this.gr = this.prog(SVS, GFS);
-    this.SM = 1400; this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    this.SM = Skin.toon ? 1800 : 1400; this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, this.SM, this.SM);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     this.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tex, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -232,24 +232,24 @@ const R = {
   },
   finish() {
     const gl = this.gl, T = this.T, W = this.W, H = this.H; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.f[3]); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.f[0]); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | (T.z && this.ink ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-    gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.sq); let u = this.bl.u; gl.useProgram(this.bl.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.A, 0); gl.viewport(0, 0, T.w, T.h);
+    gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.sq); let u = this.bl.u; gl.useProgram(this.bl.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.A, 0); if (T.z && u.Z) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, T.z); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.Z, 5); gl.uniform3f(u.G, H / Math.tan((this.fov || .9) / 2) / 2, W / H, this.ink ? 1 : 0); } gl.viewport(0, 0, T.w, T.h);
     const go = (s, d, x, y, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, T.f[d]); gl.bindTexture(gl.TEXTURE_2D, T.t[s]); gl.uniform2f(u.D, x, y); gl.uniform1i(u.K, k); gl.drawArrays(gl.TRIANGLES, 0, 3); }; go(0, 1, 1 / W, 1 / H, 0); go(1, 2, 1.4 / T.w, 0, 1); go(2, 1, 0, 1.4 / T.h, 1); go(1, 2, 2.6 / T.w, 0, 1); go(2, 1, 0, 2.6 / T.h, 1);
     u = this.gr.u; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(this.gr.p); gl.uniform1i(u.A, 0); gl.uniform1i(u.B, 1); gl.uniform1f(u.X, this.flash); if (T.z) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, T.z); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.Z, 5); gl.uniform3f(u.D, 1 / W, 1 / H, this.ink ? 1 : 0); } gl.bindTexture(gl.TEXTURE_2D, T.t[0]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.t[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST);
   },
   camera(c, w, h) {
-    this.eye = c.eye;     M4.look(this.V, c.eye, c.at); M4.persp(this.P, c.fov, w / h, .1, 260); if (c.shift) this.P[9] = c.shift; M4.mul(this.VP, this.P, this.V);
+    this.eye = c.eye; this.fov = c.fov; M4.look(this.V, c.eye, c.at); M4.persp(this.P, c.fov, w / h, .1, 260); if (c.shift) this.P[9] = c.shift; M4.mul(this.VP, this.P, this.V);
     const V = this.V; this.I3.set([V[0], V[4], V[8], V[1], V[5], V[9], V[2], V[6], V[10]]);
   },
   passes(cam, focus, w, h, target, sky) {
     const gl = this.gl, e = this.env, L = vnorm(e.sun), s = cam.sh || 26, f = [Math.round(focus[0]), focus[1], Math.round(focus[2])];
     /* 그림자는 두 프레임에 한 번만 갱신해 부하를 절반으로 줄인다 */ const redo = !sky || this.dirty || (this.fr = (this.fr || 0) + 1) % 2; this.dirty = !sky;
-    if (redo) { M4.look(this.LV, [f[0] + L[0] * 50, f[1] + L[1] * 50, f[2] + L[2] * 50], f); M4.ortho(this.LO, s, 1, 110); M4.mul(this.LP, this.LO, this.LV); }
+    if (redo) { M4.look(this.LV, [f[0] + L[0] * 50, f[1] + L[1] * 50, f[2] + L[2] * 50], f); M4.ortho(this.LO, s, 1, 110); M4.mul(this.LP, this.LO, this.LV); /* 그림자 칸에 맞춰 옮겨 걸을 때 가장자리가 떨리지 않게 한다 */ const k = this.SM / 2, o = this.LP; o[12] = Math.round(o[12] * k) / k; o[13] = Math.round(o[13] * k) / k; }
     this.camera(cam, w, h); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
     let p = this.depth, u = p.u; if (redo) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.SM, this.SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(p.p); gl.uniformMatrix4fv(u.LP, false, this.LP); gl.uniform1f(u.T, this.time); gl.uniform1i(u.K, 0); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.TL); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(u.LF, 3);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); this.list(u, true); gl.disable(gl.POLYGON_OFFSET_FILL); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, sky ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     p = this.main; u = p.u; gl.useProgram(p.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(u.S, 0); gl.uniform1i(u.U, 2); gl.uniform1i(u.LF, 3); gl.uniform1i(u.FT, 4); gl.uniform2fv(u.GL, e.gl || [0, 1]); this.lf = null;
-    gl.uniformMatrix4fv(u.VP, false, this.VP); gl.uniformMatrix4fv(u.LP, false, this.LP); gl.uniform3fv(u.E, cam.eye); gl.uniform3fv(u.L, L); gl.uniform3fv(u.LC, e.lc); gl.uniform3fv(u.SK, e.sky); gl.uniform3fv(u.GR, e.gr); gl.uniform3fv(u.FC, e.fog); gl.uniform2fv(u.FR, sky ? e.fr : [900, 999]); gl.uniform1f(u.T, this.time);
+    gl.uniformMatrix4fv(u.VP, false, this.VP); gl.uniformMatrix4fv(u.LP, false, this.LP); gl.uniform3fv(u.E, cam.eye); gl.uniform3fv(u.L, L); gl.uniform3fv(u.LC, e.lc); gl.uniform3fv(u.SK, e.sky); gl.uniform3fv(u.GR, e.gr); gl.uniform3fv(u.FC, e.fog); gl.uniform2fv(u.FR, sky ? e.fr : [900, 999]); gl.uniform1f(u.T, this.time); if (u.CS) gl.uniform1f(u.CS, sky && !World.Z?.room ? e.cl : 0);
     this.list(u, false);
     if (sky) {
       p = this.sky; u = p.u; gl.useProgram(p.p); gl.uniformMatrix3fv(u.I, false, this.I3); const t = Math.tan(cam.fov / 2); gl.uniform2f(u.A, t * w / h, t); gl.uniform3fv(u.T0, e.top); gl.uniform3fv(u.H0, e.fog); gl.uniform3fv(u.L, L); gl.uniform3fv(u.SC, e.lc); gl.uniform1f(u.T, this.time); gl.uniform1f(u.CL, e.cl);

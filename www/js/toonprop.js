@@ -4,7 +4,7 @@ if (Skin.toon) {
   const old = { ...Prop }, hsv = (c, k) => mix(c, '#ffffff', k);
   /** 울퉁불퉁한 잎 덩어리 하나. 아래는 평평하고 아래로 갈수록 어둡다 */
   Prop.puff = (g, r, c, R0, a, b, seg = 9) => {
-    const H = Math.max(4, seg * .6 | 0), o = r(99), P = [], A = mix(a, '#1c3a3a', .22), B = b, k0 = LAY.leaf;
+    const H = Math.max(4, seg * .6 | 0), o = r(99), P = [], A = mix(a, '#1f4a44', .12), B = b, k0 = LAY.leaf;
     for (let i = 0; i <= H; i++) for (let j = 0; j < seg; j++) { const t = i / H * PI - PI / 2, f = (j + (i & 1) * .5) / seg * TAU, n = [Math.cos(t) * Math.cos(f), Math.sin(t), Math.cos(t) * Math.sin(f)], q = i && i < H ? 1 + .15 * (noise(n[0] * 2.6 + o, n[2] * 2.6 + n[1] * 3) - .4) : 1; P.push([[c[0] + n[0] * R0[0] * q, c[1] + (n[1] < 0 ? n[1] * .62 : n[1]) * R0[1] * q, c[2] + n[2] * R0[2] * q], vnorm([n[0] / R0[0], n[1] / R0[1] + .12, n[2] / R0[2]]), mix(A, B, smooth(-.75, .85, n[1]))]); }
     const V = (i, j) => { const p = P[i * seg + (j % seg)]; g.v(p[0], p[1], p[2], k0); };
     for (let i = 0; i < H; i++) for (let j = 0; j < seg; j++) { const e = i & 1; if (e) { V(i, j); V(i + 1, j + 1); V(i, j + 1); if (i < H - 1) { V(i, j); V(i + 1, j); V(i + 1, j + 1); } } else { if (i) { V(i, j); V(i + 1, j); V(i, j + 1); } if (i < H - 1 || 1) { V(i, j + 1); V(i + 1, j); V(i + 1, j + 1); } } }
