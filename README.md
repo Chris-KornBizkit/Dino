@@ -47,6 +47,8 @@ APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk
 | `www/js/hq.js` | 고화질 전투 (설정에서 켬, 시험 중) |
 | `www/js/skin.js`, `www/js/trike.js` | 이음새 없는 공룡 몸을 만드는 도구, 예전 사실풍 트리케라토스 |
 | `www/js/toon.js`, `www/js/toonman.js` | 만화풍 공룡 30종, 만화풍 사람 |
+| `www/js/toonworld.js`, `www/js/toonprop.js`, `www/js/toontown.js` | 만화풍 배경 색과 테두리 선, 나무와 바위, 건물 |
+| `www/js/room.js` | 들어갈 수 있는 건물 안 16곳과 주민 |
 | `www/js/shell.js` | 휴대폰 앱의 뒤로 가기, 버전 표시 |
 | `www/js/audio.js` | 음악·효과음 재생 |
 | `www/js/textures.js` | 질감 그림 (자동 생성) |

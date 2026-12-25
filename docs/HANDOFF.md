@@ -1,4 +1,4 @@
-# 인수인계 (v0.9.0 기준, 2026-12-25)
+# 인수인계 (v0.10.0 기준, 2026-12-25)
 
 ## 1. PC에서 시작하기
 
@@ -59,6 +59,10 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 | `www/js/skin.js` | 이음새 없는 몸: 거리 식(`Flesh`) → 껍질 → 뼈 비율. 종을 늘리려면 `Skin.make[종 번호]`를 더한다. 뼈는 몸통을 포함해 16개까지. 껍질 범위(`ticks`)는 몸보다 두 칸 이상 넉넉해야 구멍이 안 생긴다. 주소에 `?body=0`을 붙이면 옛 몸 |
 | `www/js/toon.js` | 만화풍 공룡 30종. 제작기 하나(`Toon.make`)가 `SP`의 값(몸집, 머리, 장식, 무늬)으로 모든 종을 빚는다. 머리 모양은 `Toon.head`. 껍질의 점에는 색 대신 무늬(배·줄무늬·입안)를 담고 색은 종마다 네 가지만 쓴다. 주소에 `?toon=0`을 붙이면 예전 사실풍 |
 | `www/js/toonman.js` | 만화풍 사람. `models.js`의 사람 만들기를 덮어쓴다. 팔다리 길이는 `HK` |
+| `www/js/toonworld.js` | 만화풍 배경 색: 땅·풀·물·하늘의 셰이더와 테두리 선, 지역별 색(`gc`, `gp`, `gs`) |
+| `www/js/toonprop.js` | 만화풍 나무·풀·꽃·바위. `Prop`을 덮어쓴다 |
+| `www/js/toontown.js` | 만화풍 우르하라 건물. `City`를 덮어쓴다. 살림집 모양은 `City.home` |
+| `www/js/room.js` | 건물 안 16곳. 문은 `World.village`에서 `Room.door`로 등록하고 방은 `Room.zone`과 `Room.build`가 만든다. 방은 `ZONES`에 넣지 않으며, 방에서 저장하면 마을의 문 앞으로 기록한다. 카메라 쪽 벽은 숨긴다(`chunk.w`) |
 | `www/js/trike.js` | 예전 사실풍 트리케라토스 몸. `?toon=0`과 고화질 전투에서만 쓴다 |
 | `www/js/icons.js` | 화면 그림 기호 (직접 그린 48×48 색칠 SVG). 테두리 색과 굵기는 `style.css`의 `.ic`가 정한다 |
 | `tools/score.py` | 배경 음악 11곡 제작 (Python, numpy, scipy). ffmpeg 이 없으면 Windows 내장 변환기를 `tools/mp3.ps1`로 쓴다 |
