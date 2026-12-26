@@ -1,4 +1,4 @@
-# 인수인계 (v0.25.0 기준, 2026-12-26)
+# 인수인계 (v0.26.0 기준, 2026-12-26)
 
 ## 1. PC에서 시작하기
 
@@ -70,6 +70,7 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 | `www/js/box.js` | 공룡 가방(저장은 `p.ranch`, 최대 `RANCH_MAX`), 데려오기·바꾸기, 여러 마리 놓아주기, 마을 우리에서 팔기(`SELL`). 공룡의 `lk`는 아끼는 표시 |
 | `www/js/nest.js` | 육성. 숫자는 `data.js`의 `NEST`, `AWAKE`, `DUST`. 저장 항목은 `eggs`와 공룡의 `x`(물려받은 기술), `aw`(각성 단계) |
 | `www/js/boss.js` | 우두머리 전투. 숫자는 `data.js`의 `LORDS`(우두머리), `FOE`(들판 공룡), `HARD`(난이도), `ECHO`(달그림자 레벨). 고치면 `npm run test:balance`로 승률을 다시 잰다 |
+| `www/js/cave.js` | 달그늘 굴(`Cave`, `ZONES.cave`). 층마다 `Cave.set(n)`이 지형 씨앗·빛깔·레벨을 바꾸고 `World.load('cave')`로 다시 만든다. 들판의 입구와 갈림길도 여기서 덧붙인다. 상대는 `w.cv`, 굴지기는 `lord.cave`로 구분한다. 굴 안의 저장은 입구 앞으로 기록한다. 숫자는 `data.js`의 `CAVE` |
 | `www/js/guide.js` | 처음 안내(`GUIDE`, `Guide`)와 속도 표시(`Meter`). 안내를 더하려면 `GUIDE`에 한 줄 적고, 뜰 때를 `Guide.tick`(걸어 다닐 때), `cmd`(전투 명령), `sheet`(창) 중 한 곳에 넣는다. 본 안내는 저장 항목 `tips`에 남는다. 자동 시험은 `__noguide`로 안내를 끄고 돌고, `guide` 시험만 켠다 |
 | `www/js/hunt.js` | 자동사냥(`Hunt`). `Game.play`가 프레임마다 `Hunt.tick`을 부르고, 전투는 `Hunt.auto()`와 `Hunt.act`를 보고 저절로 싸운다. `Game.p.opt.auto`는 건드리지 않는다. 숫자는 `data.js`의 `HUNT` |
 | `www/js/trike.js` | 예전 사실풍 트리케라토스 몸. `?toon=0`과 고화질 전투에서만 쓴다 |

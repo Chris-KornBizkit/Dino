@@ -40,7 +40,7 @@ const ZONES = {
 /** 구역 가장자리를 산으로 둘러싼다 (출구 쪽은 열어 둠) */
 function groundH(Z, x, z) {
   let h = Z.h(x, z); const e = Math.max(Math.abs(x), Math.abs(z)) - Z.half + 9;
-  if (e > 0 && !Z.town) { let o = 1; for (const q of Z.exits) o = Math.min(o, smooth(4, 11, Math.abs(q.x) > Math.abs(q.z) ? Math.abs(z - q.z) : Math.abs(x - q.x))); h += smooth(0, 15, e) * (7 + noise(x * .13, z * .13) * 9) * o; } return h;
+  if (e > 0 && !Z.town) { let o = 1; if (!Z.cave) for (const q of Z.exits) o = Math.min(o, smooth(4, 11, Math.abs(q.x) > Math.abs(q.z) ? Math.abs(z - q.z) : Math.abs(x - q.x))); h += smooth(0, 15, e) * (7 + noise(x * .13, z * .13) * 9) * o; } return h;
 }
 const nearer = (a, b) => a.d - b.d;
 const World = {
@@ -60,7 +60,7 @@ const World = {
     /* 들어서는 자리와 그 뒤의 카메라 자리를 나무나 바위가 막으면 옆으로 비켜 세운다 */
     const doors = Z.town || Z.room ? [] : [Z.spawn, ...Object.values(ZONES).flatMap(o => o === Z ? [] : o.exits.filter(e => e.to === Z.id).map(e => e.at))];
     const put = (x, z, ry, s, f, col = 0, small = false, dy = 0) => { if (col) for (const [ex, ez, a] of doors) { const S = Math.sin(a), C = Math.cos(a), dx = x - ex, dz = z - ez, q = dx * S + dz * C, l = dx * C - dz * S; if (q > -8.5 && q < 2.5 && Math.abs(l) < 4.4) { const m = (l < 0 ? -4.4 : 4.4) - l; x += C * m; z -= S * m; } } (small ? grid : tall)[cell(x, z)].at(x, groundH(Z, x, z) + dy, z, ry, s, g => f(g, r)); if (col) this.cols.push({ x, z, r: col }); };
-    const free = (x, z, m) => { if (Z.path(x, z) < m) return false; for (const e of Z.exits) if (dist2(x, z, e.x, e.z) < 7) return false; if (Z.pond && dist2(x, z, Z.pond[0], Z.pond[1]) < Z.pond[2] + 1) return false; if (Z.lord && dist2(x, z, Z.lord.x, Z.lord.z) < 9) return false; return true; };
+    const free = (x, z, m) => { if (Z.path(x, z) < m) return false; for (const e of Z.exits) if (dist2(x, z, e.x, e.z) < 7) return false; if (Z.pond && dist2(x, z, Z.pond[0], Z.pond[1]) < Z.pond[2] + 1) return false; if (Z.mouth && dist2(x, z, Z.mouth.x, Z.mouth.z) < 6.5) return false; if (Z.lord && dist2(x, z, Z.lord.x, Z.lord.z) < 9) return false; return true; };
     const scatter = (n, m, f) => { for (let i = 0, k = 0; k < n && i < n * 4; i++) { const x = r(-Z.half + 1, Z.half - 1), z = r(-Z.half + 1, Z.half - 1); if (free(x, z, m) && f(x, z) !== false) k++; } };
     if (!Z.room) for (const e of Z.exits) { const f = Math.abs(e.x) > Math.abs(e.z); if (Z.town) { put(e.x, e.z - 5, PI, 1, g => City.gate(g, r)); for (const s of [-1, 1]) this.cols.push({ x: e.x + s * 3.4, z: e.z - 5, r: 1.2 }); } else { put(e.x, e.z, f ? PI / 2 : 0, 1, g => Build.portal(g, r, e.c)); for (const s of [-1, 1]) this.cols.push({ x: e.x + (f ? 0 : s * 1.9), z: e.z + (f ? s * 1.9 : 0), r: .7 }); } }
     Z.room ? Room.build(Z, put, r) : this[id](Z, put, scatter, r); if (Z.lord) for (let i = 0; i < 7; i++) { const t = i / 7 * TAU + .3, x = Z.lord.x + Math.cos(t) * 7.5, z = Z.lord.z + Math.sin(t) * 7.5; if (Z.path(x, z) > 0) put(x, z, -t + PI / 2, 1, g => { Prop.rock(g, r, '#77808a', .8); g.ball([0, .95, 0], [.16, .3, .16], '#fff0b0', 7, -1); }, .7); }
@@ -155,7 +155,7 @@ const World = {
     while (Q.length && it++ < 40000) { const c = pop()[1]; if (c === g) break; const x = c % n, z = c / n | 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { if (!a && !b) continue; const i = x + a, j = z + b, k = j * n + i; if (i < 0 || j < 0 || i >= n || j >= n || !N[k] || (a && b && (!N[z * n + i] || !N[j * n + x]))) continue; const w = Math.hypot(a, b), up = (H[k] - H[c]) / (w * 1.5); if (up > 1.15) continue; const v = G[c] + w + Math.abs(up) * .7; if (v < G[k]) { G[k] = v; F[k] = c; push(v + Math.hypot(i - gx, j - gz), k); } } }
     if (F[g] < 0 && g !== s) return null; const o = [[bx, bz]]; for (let c = g, k = 0; c !== s && c >= 0; c = F[c], k++) if (k) o.push([P(c % n), P(c / n | 0)]); return o.reverse();
   },
-  jars(r) { this.loot = []; if (this.Z.town) return; const g = new Geo(); Prop.jar(g); this.jar = g.mesh(); const Z = this.Z; for (let k = 0, i = 0; k < 14 && i < 400; i++) { const x = r(-Z.half + 12, Z.half - 12), z = r(-Z.half + 12, Z.half - 12); if (!this.open(x, z) || Z.path(x, z) < 2) continue; k++; this.loot.push({ x, z, y: groundH(Z, x, z), t: 0, m: M4.compose(M4.id(), x, groundH(Z, x, z), z, 0, r(TAU), 0, 1.25, 1.25, 1.25) }); } },
+  jars(r) { this.loot = []; if (this.Z.town) return; const g = new Geo(); Prop.jar(g); this.jar = g.mesh(); const Z = this.Z; for (let k = 0, i = 0; k < (Z.jars || 14) && i < 400; i++) { const x = r(-Z.half + 12, Z.half - 12), z = r(-Z.half + 12, Z.half - 12); if (!this.open(x, z) || Z.path(x, z) < 2) continue; k++; this.loot.push({ x, z, y: groundH(Z, x, z), t: 0, m: M4.compose(M4.id(), x, groundH(Z, x, z), z, 0, r(TAU), 0, 1.25, 1.25, 1.25) }); } },
   /** 충돌을 반영해 이동한다 */
   walk(o, dx, dz, rad = .4) {
     const Z = this.Z, L = Z.half - 1.5; let x = clamp(o.x + dx, -L, L), z = clamp(o.z + dz, -L, L);

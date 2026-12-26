@@ -1,6 +1,6 @@
 """다이노 에이지 배경 음악. 소리는 모두 직접 합성하고 곡도 이 게임을 위해 새로 썼다.
 사용: python tools/score.py [곡 이름 …]  →  www/audio/<곡>.js   (numpy, scipy 필요)
-지역 곡(village field mount snow), 지역마다 다른 전투(b_*)와 우두머리(l_*) 곡, 제목 곡(title)
+지역 곡(village field mount snow cave), 지역마다 다른 전투(b_*)와 우두머리(l_*) 곡, 제목 곡(title)
 고대 악기(류트·산투르·대나무 피리·두둑·틀북)에 요즘 게임 음악의 저음·신스·드럼을 섞는다."""
 import sys, os, wave, base64, pathlib, subprocess, tempfile, zlib
 import numpy as np
@@ -139,6 +139,13 @@ def snow():                                                 # 흰 숨 설원: �
     s.beat(kick, 'x.........o.....', 16, 12, .46, 0, .2, duck=True, lo=43, k=6); s.beat(snare, '........o.......', 16, 12, .3, 0, .8, tone=170, k=9); s.beat(hat, 'o.-.o.--o.-.o-o-', 32, 8, .34, .3, .3, d=.03); s.beat(clack, '...-......-.....', 0, 16, .3, -.5, .9)
     s.seq(flute, 'F#5:3 E5:1 | C#5:3 A4:1 | D5:2 F#5:1 A5:1 | G#5:1 E5:3', 16, 0, .27, .1, .8, .4); s.seq(strings, 'B4:2 D5:1 F#5:1 | G5:2 E5:2 | F#5:3 C#5:1 | D5:2 E5:2 | B5:3 A5:1 | A5:2 E5:2 | F#5:2 D5:1 A5:1 | A5:4', 32, 0, .4, -.1, .7, a=.4); s.seq(keys, 'B5:.5 F#5:1.5 D5:2 | C#5:.5 E5:1.5 A5:2 | F#5:.5 D5:1.5 A5:2 | E5:4', 32, 0, .34, .25, .6, .5); return s.done(.12, .2)
 
+def cave():                                                 # 달그늘 굴: 물방울이 울리는 어둠, 멀리서 들리는 두둑과 낮은 합창
+    s = Song(66, 72, duck=.2, rev=4.2, dly=1.5); C = [ch(x) for x in ('E3 B3 D4 G4', 'C3 G3 B3 F#4', 'A2 E3 G3 C4', 'F2 C3 E3 B3')]; P = (C * 5)[:18]
+    s.chord(pad, P, 0, 4, .2, lo=220, hi=1300, a=1.6, r=2.); s.seq(sub, ' '.join(f'{r}:4' for r in (['E2', 'C2', 'A1', 'F1'] * 5)[:18]), 0, 0, .34, 0, 0, bus='low')
+    s.arp(glass, P, 0, 4, [7, None, None, 5, None, 6, None, None, 9, None, None, None, 6, None, None, None], .25, .26, dl=.7, rev=.7, tr=12); s.arp(kal, [[m for m in c] for c in P[4:]], 16, 4, [0, None, 2, 3, None, 5, None, 2], .5, .22, dl=.5, rev=.5, tr=12)
+    s.seq(duduk, 'B4:2 D5:1 E5:1 | F#5:3 D5:1 | C5:2 B4:1 G4:1 | A4:4 | r:4 | E5:2 G5:1 F#5:1 | E5:1.5 D5:.5 C5:2 | B4:4', 16, 0, .34, -.15, .8, .4); s.seq(flute, 'E5:1 G5:1 B5:2 | A5:1 F#5:1 D5:2 | E5:1 C5:1 G5:2 | F#5:4', 52, 0, .24, .2, .9, .5)
+    s.seq(choir, 'E4:4 | G4:4 | C4:4 | B3:4 | E4:4 | D4:4 | C4:4 | B3:4', 36, 0, .3, 0, .8); s.beat(taiko, 'X...............', 16, 12, .42, 0, .7); s.beat(clack, '......o.......-.', 0, 18, .3, .5, .9); s.beat(dum, 'x.....o...x.....', 32, 9, .4, -.2, .5); return s.done(.115, .13)
+
 # ---------- 전투 ----------
 def kit(s, a, bars, k, sn, h, g=1., tone=190, lo=47): s.beat(kick, k, a, bars, .72 * g, duck=True, lo=lo, rev=.04); s.beat(snare, sn, a, bars, .55 * g, rev=.28, tone=tone); s.beat(hat, h, a, bars, .5 * g, .22)
 def ost(s, cs, a, d, pat, g=.34, step=.25, tr=0):
@@ -202,7 +209,23 @@ def l_snow():                                               # 설원 우두머�
     s.beat(taiko, 'X.....X...X.....', 0, 8, .66, 0, .4, duck=True); s.beat(taiko, 'X..x..X...X..x..', 64, 8, .8, 0, .35, duck=True); s.beat(tom, '..x..x..x..xx.xx', 80, 4, .55, -.2, .3); s.add('drum', rise(8 * s.b), 24, .7); s.add('drum', rise(8 * s.b), 88, .8); [hit(s, b, 37) for b in (0, 32, 64, 96)]
     M1 = 'G#4:2 C#5:2 | E5:3 D#5:1 | B4:2 E5:2 | F#5:4 | G#5:2 E5:2 | C#5:3 E5:1 | F#5:2 A5:2 | G#5:4'; s.seq(choir, M1, 32, 0, .5, 0, .6); s.seq(horn, M1, 32, -12, .46, .1, .4); s.seq(strings, 'C#5:4 | E5:4 | G#5:4 | F#5:4 | E5:4 | C#5:4 | A4:4 | C5:4', 64, 0, .5, 0, .6, a=.3); s.seq(strings, M1 + ' | G#5:2 C#6:2 | B5:2 A5:2 | G#5:2 E5:2 | D#5:4', 96, 0, .62, -.1, .45, a=.06); s.seq(choir, M1, 96, 0, .42, .1, .6); s.seq(horn, M1, 96, -12, .5, .1, .4); return s.done(.175, .2)
 
-ALL = ['title', 'village', 'field', 'mount', 'snow', 'b_field', 'b_mount', 'b_snow', 'l_field', 'l_mount', 'l_snow']
+def b_cave():                                               # 굴 속 전투: 다섯 박으로 쫓기는 손북과 튕기는 저음
+    s = Song(152, 160, duck=.5, rel=.11, rev=1.7); C = [ch(x) for x in ('E3 B3 E4 G4', 'F3 C4 E4 A4', 'D3 A3 D4 F4', 'E3 B3 D4 G#4')]; R = ['E2', 'F2', 'D2', 'E2']; P = [0, None, 3, 2, None, 4, 0, 3, None, 5]
+    for i in range(32): c = C[i % 4]; a = i * 5; ost(s, [c], a, 5, [0, 0, 3, 0, 2, 0, 0, 4, 0, 3, 0, 0, 5, 0, 4, 0, 3, 0, 2, 0], .3 if i < 16 else .36); [s.add('low', reese(name(R[i % 4]), .42 * s.b, 180, 1500, 1, 1.8), a + o, .42, 0, 0) for o in (0, .75, 1.5, 3, 3.75, 4.5)]
+    for a, n in ((0, 4), (20, 12), (100, 12)): s.beat(dum, 'X..x..x...X..x..o.x.', a, n, .62, -.15, .15, duck=True); s.beat(tek, '..o..x..o.o..x..x..o', a, n, .5, .25, .2)
+    for a, n in ((20, 12), (100, 12)): s.beat(kick, 'X.....x.....X.......', a, n, .8, duck=True); s.beat(snare, '........X.......o.X.', a, n, .55, 0, .3, tone=210); s.beat(hat, 'x.o.x.o.x.o.x.o.x.oo', a, n, .42, .25)
+    s.beat(taiko, 'X.....X.....X...x.x.', 80, 4, .75, 0, .4, duck=True); s.arp(santur, C * 2, 80, 5, P, .5, .26, dl=.35, tr=12); s.add('drum', rise(5 * s.b), 95, .7); [hit(s, b, 40, .8) for b in (0, 20, 100)]
+    M1 = 'E5:1.5 G5:.5 F5:1 E5:2 | C5:1.5 E5:.5 A5:1 G5:2 | F5:1.5 E5:.5 D5:1 A4:2 | B4:2 D5:1 G#4:2 | E5:1.5 B5:.5 A5:1 G5:2 | A5:1.5 G5:.5 F5:1 C5:2 | D5:1 F5:1 A5:1 G5:1 F5:1 | E5:5'; s.seq(duduk, M1, 40, 0, .5, -.1, .4, .15); s.seq(strings, M1, 100, 0, .56, -.1, .45, a=.05, v=.9); s.seq(horn, M1, 100, -12, .36, .15, .4); s.arp(syn, C * 2, 40, 5, [0, 3, 2, 5, 4], .25, .12, dl=.2, tr=12, k=17); return s.done(.17, .17)
+
+def l_cave():                                               # 굴지기: 세 박으로 내려찍는 무거운 춤, 아래에서 부르는 합창
+    s = Song(118, 144, duck=.55, rev=2.6); C = [ch(x) for x in ('E3 B3 E4 G4', 'C3 G3 C4 E4', 'F3 C4 F4 A4', 'B2 F#3 B3 D#4', 'E3 B3 E4 G4', 'A2 E3 A3 C4', 'F3 C4 F4 A4', 'B2 F#3 A3 D#4')]; R = ['E2', 'C2', 'F1', 'B1', 'E2', 'A1', 'F1', 'B1']
+    for i in range(24): k = i % 8; a = i * 6; ost(s, [C[k]], a, 6, [0, 0, 2, 3, 2, 0, 4, 3, 2, 3, 2, 0], .32, .5); [s.add('low', reese(name(R[k]), d * s.b * .95, 130, 1000, 1.5, 2.), a + o, .46, 0, 0) for o, d in ((0, 1.5), (2, 1), (3, 1.5), (5, 1))]
+    s.chord(pad, C * 3, 0, 6, .16, lo=350, hi=3200, a=.4); s.beat(taiko, 'X.....x...X...X.....x.x.', 0, 24, .8, 0, .35, duck=True); s.beat(tom, '....x.......o...x.x.....', 24, 20, .5, -.25, .3)
+    for a, n in ((48, 8), (96, 8)): s.beat(kick, 'X.....x.....X...x.......', a, n, .82, duck=True, lo=43, k=5.5); s.beat(snare, '........X...........X.o.', a, n, .66, 0, .4, tone=165, k=11); s.beat(hat, 'x.o.x.x.o.x.x.o.x.x.o.xx', a, n, .4, .25)
+    [hit(s, b, 28) for b in (0, 48, 96)]; s.add('drum', rise(6 * s.b), 42, .8); s.add('drum', rise(6 * s.b), 90, .8); s.arp(glass, C, 48, 6, [5, None, 7, None, 6, None], .5, .22, dl=.4, tr=12)
+    M1 = 'E5:2 B4:1 G5:3 | E5:2 C5:1 G5:3 | F5:2 A5:1 C6:3 | B5:4 F#5:2 | G5:2 E5:1 B5:3 | A5:2 E5:1 C5:3 | F5:1 G5:1 A5:1 C6:3 | B5:6'; s.seq(choir, M1, 48, -12, .56, 0, .6); s.seq(horn, M1, 48, -12, .42, .1, .4); s.seq(strings, M1, 96, 0, .58, -.1, .45, a=.06, v=.9); s.seq(choir, M1, 96, 0, .42, .1, .6); s.seq(horn, 'E4:3 G4:3 | C4:3 E4:3 | F4:3 A4:3 | F#4:3 D#4:3', 24, 0, .46, 0, .4); return s.done(.17, .17)
+
+ALL = ['title', 'village', 'field', 'mount', 'snow', 'b_field', 'b_mount', 'b_snow', 'l_field', 'l_mount', 'l_snow', 'cave', 'b_cave', 'l_cave']
 def enc(y, f, kbps):                                        # ffmpeg 이 있으면 쓰고, 없으면 Windows 에 들어 있는 변환기를 쓴다
     d = tempfile.gettempdir(); w = os.path.join(d, f'dinoage_{f}.wav'); o = os.path.join(d, f'dinoage_{f}.mp3')
     with wave.open(w, 'wb') as h: h.setnchannels(2); h.setsampwidth(2); h.setframerate(SR); h.writeframes((np.clip(y, -1, 1).T * 32767).astype('<i2').tobytes())

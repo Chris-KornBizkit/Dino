@@ -145,12 +145,15 @@ const ECHO = [52, 56, 60];
 const HARD = [{ n: '편안하게', d: '상대가 약해집니다', hp: .82, atk: .8, r: 1 }, { n: '보통', d: '알맞은 난이도입니다', hp: 1, atk: 1, r: 1 }, { n: '도전', d: '상대가 강해지고 보상이 30% 늘어납니다', hp: 1.25, atk: 1.15, r: 1.3 }];
 /* 알: 품을 수 있는 수, 필요한 온기, 이길 때와 1m 걸을 때 오르는 온기, 짝짓기 레벨과 값[기본, 두 마리 레벨 합마다], 전투에서 얻을 확률 */
 const NEST = { max: 3, need: 100, win: 7, walk: .06, lv: 10, gold: [150, 25], drop: .035 };
+/* 달그늘 굴: 1층 레벨과 층마다 오르는 레벨, 가장 깊은 층, 굴지기가 나오는 간격, 층 묶음마다의 기운, 기운마다 굴지기의 버릇(LORDS 번호), 레벨이 끝까지 오른 뒤 층마다 세지는 정도,
+   처음 끝낸 층의 조개(보통, 굴지기. 레벨마다), 굴지기를 이겼을 때의 조개·경험치 배율과 달빛가루 */
+const CAVE = { lv: [6, 1.9], max: 60, boss: 5, el: ['leaf', 'rock', 'fire', 'ice'], lord: { leaf: 0, rock: 0, fire: 1, ice: 2 }, up: .025, gold: [14, 70], pay: { gold: 6, exp: 4, dust: 2 } };
 /* 자동사냥: 상대로 삼을 레벨이 내 레벨보다 얼마나 높아도 되는지(약한·비슷한·강한), 얼마나 낮으면 지나칠지, 한 전투에 피리를 불어 볼 횟수 */
 const HUNT = { gap: [-3, 1, 5], low: 4, tries: 3 };
 /* 각성 단계마다 필요한 것. 한 단계에 모든 능력이 AWK 만큼 오른다 */
 const AWAKE = [{ lv: 15, dust: 4, gold: 600 }, { lv: 30, dust: 12, gold: 3500 }, { lv: 45, dust: 25, gold: 12000 }], AWK = .08;
 /** 이긴 공룡 하나마다 달빛가루를 얻을 확률과, 우두머리가 주는 수 */
-const DUST = { field: .05, mount: .11, snow: .18, lord: 6 };
+const DUST = { field: .05, mount: .11, snow: .18, cave: .12, lord: 6 };
 /** 새끼가 물려받을 수 있는 기술: 부모가 가졌지만 그 종은 모르는 것 */
 const breedSkills = (a, b, sp) => [...new Set([a, b].flatMap(d => [...SP[d.sp].sk, d.x]))].filter(k => k && (sp === undefined ? !(SP[a.sp].sk.includes(k) && SP[b.sp].sk.includes(k)) : !SP[sp].sk.includes(k)));
 function breedEgg(a, b) {
