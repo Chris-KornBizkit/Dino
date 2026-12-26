@@ -158,7 +158,7 @@ if fs:
     n = 9 if sp.get('frillSpike') else 11 if fs < .8 else 13
     for i in range(n):
         q = lerp(-2.15, 2.15, i / (n - 1)); p = rim(q); d = unit([math.sin(q) * fh, math.cos(q) * fw, -.12])
-        if sp.get('frillSpike') and abs(q) < 1.7: horn([[p[0] + d[0] * (t - .06), p[1] + d[1] * (t - .06), p[2] + d[2] * t, r, r] for t, r in ((0, .066), ((.3 - abs(q) * .06) * .5, .05), (.3 - abs(q) * .06, .012))], H_)
+        if sp.get('frillSpike') and abs(q) < 1.7: horn([[p[0] + d[0] * (t - .06), p[1] + d[1] * (t - .06), p[2] + d[2] * t, r, r] for t, r in ((.035, .054), ((.3 - abs(q) * .06) * .5, .05), (.3 - abs(q) * .06, .012))], H_)
         else: plate.plate(hd([p[0] - d[0] * .02, p[1] - d[1] * .02, p[2]]), hdir(d), hdir([math.cos(q), -math.sin(q), 0]), .102 * fs * KW, .235 * fs * KW, .056 * KW, 'head')
 if sp.get('crest') == 'tube': Part('crest', .03).add([hd(p) for p in ([0, .22, .17, .064, .075], [0, .36, .06, .074, .092], [0, .47, -.12, .073, .094], [0, .55, -.34, .062, .08], [0, .585, -.5, .045, .056], [0, .585, -.55, .02, .025])], H_, .02)
 if sp.get('crest') == 'long': Part('crest', .03).add([hd(p) for p in ([0, .2, .1, .056, .078], [0, .33, -.06, .062, .092], [0, .43, -.28, .05, .075], [0, .49, -.48, .03, .04], [0, .5, -.55, .012, .012])], H_, .02)
@@ -172,6 +172,13 @@ if T.get('nasal'):  # 콧등의 결: ridge 는 두 줄로 뻗은 능선, bump �
 if T.get('browp'):  # 눈앞에 선 뾰족한 볏 (알로사우루스의 특징)
     a, L = T['browp']
     for sx in (1, -1): plate.plate(hd([sx * ex * .84, ey + er * .95, ez + er * .55]), hdir([sx * .30, 1, -.42]), hdir([0, .42, 1]), a * KW, L * KW, .058 * KW, 'head')
+if T.get('crest2'):  # 이마에 나란히 선 둥근 볏 두 장 (딜로포사우루스의 특징): (폭, 높이)
+    a, L = T['crest2']
+    for sx in (1, -1): plate.plate(hd([sx * .085, .215, .24]), hdir([sx * .20, 1, -.42]), hdir([sx * .06, .42, 1]), a * KW, L * KW, .050 * KW, 'head', sh=1.4)
+if T.get('arch'): head.add([hd(p) for p in ([0, .26, .30, .070, .05], [0, .335, .20, .085, .075], [0, .33, .08, .10, .08])], H_, .10 * KW)  # 콧등이 둥글게 솟은 이마 (브라키오사우루스의 특징)
+if T.get('corner'):  # 머리 뒤 모서리의 뿔 (안킬로사우루스의 특징)
+    for sx in (1, -1):
+        horn([[sx * .20, .27, -.02, .075, .075], [sx * .30, .33, -.08, .060, .060], [sx * .385, .37, -.15, .036, .036], [sx * .44, .39, -.20, .012, .012]], H_); horn([[sx * .24, -.02, -.03, .065, .065], [sx * .33, -.05, -.06, .048, .048], [sx * .405, -.075, -.10, .012, .012]], H_)
 # ---- 등 장식
 if sp.get('sail'):  # 등의 돛: 등뼈를 따라 서는 얇은 막과 그 안의 뼈대
     SA, SB, SH = .55, SLEN - .40, T.get('sail', .6); RAY = (SB - SA) / 11
@@ -195,6 +202,21 @@ if sp.get('spikes') or big and not sp.get('sail') and not sp.get('plates') or T.
 if sp.get('tailSpike'):
     for x in (-1, 1):
         for s_ in (.17, .43): p, _ = side(s_, x * .9, .6); d = unit([x * .85, .5, -.35]); horn([[*(p + d * t), r, r] for t, r in ((0, .055), (.13, .047), (.25, .03), (.34, .010))], b1, list)
+def thorn(p, d, L, r, up=.25): p, d = np.array(p, float), unit(d); horn([[*(p + d * L * t + np.array([0, up * L * t * t, 0])), r * k_, r * k_] for t, k_ in ((-.12, 1), (.25, .80), (.55, .54), (.82, .27), (1, .09))], b1, list)
+if sp.get('plates') == 'spike':  # 앞은 잎판, 뒤로 갈수록 긴 가시
+    for i in range(4):
+        for x in (-1, 1): p, d = side(lerp(SLEN - .34, SLEN - 1.12, i / 3), x * .20, .94); plate.plate(p, [d[0] * 1.5, d[1], d[2] - .15], [0, .15, 1], .115 + .012 * i, .25 + .055 * i, .046, 'body', sh=.6)
+    for i in range(4):
+        for x in (-1, 1): p, d = side(lerp(SLEN - 1.42, .74, i / 3), x * .30, .95); thorn(p, [d[0] * 1.35, d[1], -.38], .50 - .035 * i, .078 - .006 * i, .10)
+    for x in (-1, 1): p, d = side(SLEN - .72, x * 1.45, .90); thorn(p, [x, .10, -.75], .46, .080, .30)
+if T.get('flank'):  # 옆구리에 줄지어 선 가시: (개수, 길이, 굵기)
+    n, L, r = T['flank']
+    for i in range(n):
+        k = math.sin(lerp(.55, 2.6, i / (n - 1)))
+        for x in (-1, 1): p, d = side(lerp(SLEN - .52, .52, i / (n - 1)), x * 1.38, .93); thorn(p, [x, .16, -.42], L * (.55 + .45 * k), r * (.65 + .35 * k), .12)
+if sp.get('club'):  # 꼬리 끝의 돌 곤봉
+    c = spot(.10)[0]; Part('club', .022)
+    for q in ([0, .02, -.17, .150, .125], [-.185, .01, -.05, .165, .150], [.185, .01, -.05, .165, .150], [0, .03, .06, .125, .115]): PARTS[-1].add([[q[0], c[1] + q[1], c[2] + q[2], q[3], q[4]]], b1, .045)
 FE = Part('feather', .010)
 if sp.get('feather'):
     for i, (d, L) in enumerate((([0, .8, -.6], .44), ([0, .5, -.87], .42), ([0, .97, -.2], .33))): FE.plate(hd([0, .30 - i * .01, (-.02, -.10, .05)[i]]), hdir(d), hdir([0, -d[2], d[1]]), .10 * KW, L * KW, .036, 'head', i=i)
@@ -246,6 +268,35 @@ if HS.get('teeth'):
         for i, q in enumerate(T.get('teeth', (.2, .56, .95, 1.36))):
             a = np.array([0, line(.4) + .02, .22]); zf = lambda t: hd([math.sin(sx * q) * t * .5, float(line(.22 + math.cos(q) * t * .85)) + .014, .22 + math.cos(q) * t * .85]); ts = np.linspace(.05, 1, 200); X = np.array([zf(t)[:3] for t in ts]); o = np.flatnonzero(val(part['head'], X) < 0); p = X[max(0, (o[-1] if len(o) else 199) - 6)]; cone('head', p + [0, .010, 0], [sx * .05, -1, .06], (.066 if i == 1 else .05) * K * TS_, .0245 * K * TS_ ** .7)
             if i in T.get('teethlow', (1, 2)): zf = lambda t: jw([math.sin(sx * (q - .18)) * t * .5, float(line(.22 + math.cos(q - .18) * t * .85)) - .03, .22 + math.cos(q - .18) * t * .85]); X = np.array([zf(t)[:3] for t in ts]); o = np.flatnonzero(val(part['jaw'], X) < 0); p = X[max(0, (o[-1] if len(o) else 199) - 7)]; cone('jaw', p - JB[:3, 1] * .008, JB[:3, 1] / hn, .040 * K * TS_, .020 * K * TS_ ** .7)
+# 갑옷: 몸 겉면을 찾아 뼈판과 조약돌을 붙인다. armor = dict(rows 큰 판의 줄, big (너비, 높이, 길이), fill 사이를 메우는 돌의 크기 범위, a·b 볼록한 모양, th 옆으로 내려오는 정도)
+SCU = []
+def scd(X, q):
+    e = [X[i] - q['c'][i] for i in range(3)]; dt = lambda n: e[0] * n[0] + e[1] * n[1] + e[2] * n[2]; u, v_, h = dt(q['B']) / q['rx'], dt(q['T']) / q['rz'], dt(q['N']); ro = np.sqrt(u * u + v_ * v_); H1 = q['ry'] * np.clip(1 - np.clip(ro, 0, 1) ** q['a'], 0, 1) ** q['b']; m_ = min(q['rx'], q['rz'])
+    return np.where(ro < 1, np.maximum((h - H1) * .75, -.05 - h), np.hypot(np.maximum(h, 0), (ro - 1) * m_)), ro, h / q['ry']
+if T.get('armor'):
+    from types import SimpleNamespace as NS
+    q_ = T['armor']; FP = NS(G=np.full(F.shape, 9.0, np.float32), bs=tuple(slice(0, n) for n in F.shape))
+    for p in PARTS:
+        if p.name in ('body', 'leg'): FP.G[p.bs] = smin(FP.G[p.bs], p.G, .06)
+    TH = np.array([c[0, :3] for c, *_ in hcol.C]) if hcol.C else np.full((1, 3), 9.0)  # 가시가 박힌 자리는 비워 둔다
+    rg = np.random.default_rng(ID + 5)
+    def surf(s_, th):
+        c, D, U = spot(s_); d = unit([math.sin(th), *(U[1:] * math.cos(th))]); t_ = np.linspace(.3, 1.7, 90)[:, None] * max(c[3], c[4]); X = c[:3] + d * t_; o = val(FP, X); i = np.flatnonzero(o > 0); p = X[i[0] if len(i) else -1]
+        g = np.array([val(FP, np.array([p + np.eye(3)[k] * .035]))[0] - val(FP, np.array([p - np.eye(3)[k] * .035]))[0] for k in range(3)]); return p, unit(g), D
+    def stick(s_, th, rx, ry, rz, a, b):
+        p, N_, D = surf(s_, th); T1 = unit(D - N_ * (D @ N_)); SCU.append(dict(c=p - N_ * .006, N=N_, T=T1, B=np.cross(T1, N_), rx=rx, ry=ry, rz=rz, a=a, b=b, big=1 if q_.get('rows') and rx > q_['fill'][1] else 0, tn=float(rg.random())))
+    s0, s1 = q_.get('from', .42), SLEN - q_.get('neck', .46)
+    for i in range(q_.get('rows', 0)):
+        sr_ = lerp(s0 + .06, s1 - .02, i / (q_['rows'] - 1)); k = .62 + .38 * math.sin(lerp(.35, 2.75, i / (q_['rows'] - 1))); bx, by_, bz = q_['big']
+        for t_ in ((-1.08, -.38, .38, 1.08) if i % 2 else (-.74, 0, .74)): stick(sr_, t_, bx * k, by_ * k, bz * k, q_.get('a', 1.25), q_.get('b', 1))
+    r0, r1 = q_['fill']; n_ = 0
+    for _ in range(2600):
+        s_, th = rg.uniform(s0, s1), rg.uniform(-1, 1) * q_.get('th', 1.5); r_ = lerp(r1, r0, min(1, n_ / q_.get('n', 60)) ** .7) * rg.uniform(.92, 1.08); p, N_, D = surf(s_, th)
+        if all(np.linalg.norm(p - e['c']) > (r_ + (e['rx'] + e['rz']) / 2) * q_.get('gap', .97) for e in SCU) and np.linalg.norm(TH - p, axis=1).min() > r_ + q_.get('free', .075): stick(s_, th, r_ * rg.uniform(.86, 1.04), r_ * q_.get('fh', .62), r_ * rg.uniform(.96, 1.16), 2.2, .55); n_ += 1
+        else: n_ += .035
+    scu = Part('scute', .008); sl_, X = box(np.min([e['c'] for e in SCU], 0) - .25, np.max([e['c'] for e in SCU], 0) + .25, 0); G = np.full([t.stop - t.start for t in sl_], 9.0, np.float32)
+    for e in SCU: r_ = max(e['rx'], e['rz'], e['ry']) + .03; s2, X2 = box(e['c'] - r_, e['c'] + r_, 0); w_ = tuple(slice(u_.start - v_.start, u_.stop - v_.start) for u_, v_ in zip(s2, sl_)); G[w_] = np.minimum(G[w_], scd(X2, e)[0].astype(np.float32))
+    scu.G, scu.bs = G, sl_; F[sl_] = smin(F[sl_], G, .010); NM = [p.name for p in PARTS]; log('갑옷', len(SCU))
 log('살 붙이기', sp['n'], N, len(PARTS))
 
 # ---------------------------------------------------------------- 껍질
@@ -259,6 +310,11 @@ P = verts(o.data); Nn = norms(o.data); log('껍질', len(P))
 # ---------------------------------------------------------------- 어느 부위인가, 그 안의 자리
 GV = np.stack([val(p, P) for p in PARTS])
 if 'knob' in NM: GV[NM.index('knob')] = np.min([np.linalg.norm(P - c[0, :3], axis=1) - c[0, 3] for c, *_ in knob.C], 0)
+SI, SR, SHh = np.zeros(len(P), int), np.full(len(P), 9.0), np.zeros(len(P))
+if SCU:
+    g_ = np.full(len(P), 9.0)
+    for i, e in enumerate(SCU): m = np.flatnonzero((np.abs(P - e['c']) < max(e['rx'], e['rz'], e['ry']) + .03).all(1)); d, ro, hh = scd(P[m].T, e); b = d < g_[m]; j_ = m[b]; g_[j_], SI[j_], SR[j_], SHh[j_] = d[b], i, ro[b], hh[b]
+    GV[NM.index('scute')] = g_
 own = GV.argmin(0); srt = np.sort(GV, 0); gap = srt[1] - srt[0]; IS = lambda *n: np.isin(own, [NM.index(k) for k in n if k in NM])
 def cdist(p, X):
     """줄기까지의 거리와 줄기 위의 자리(0~1), 줄기 번호"""
@@ -342,6 +398,7 @@ up_ -= .012 * CR - .003 * S(.02, .4, HA) * (1 - CR) * (HA > 0)
 if 'sail' in NM: sq, sH, sr, _ = sail_uv(P); sv = np.clip(sq / np.maximum(sH, .05), 0, 1); up_ -= IS('sail') * .0025 * S(.4, 1, np.cos(sv * 2 * np.pi * 9 + sr * 1.5)) * (1 - sr)
 if 'wing' in NM:
     m = IS('wing'); wu = np.zeros(len(P)); za, zb = np.interp(x, MEM.XX, MEM.Z0), np.interp(x, MEM.XX, MEM.Z1); wu = np.clip((za - z) / (za - zb + 1e-6), 0, 1); up_ -= m * .004 * S(.5, 1, np.cos((x * 1.2 + wu * .55) * 2 * np.pi * 3.2)) * S(0, .2, wu)
+if 'club' in NM: up_ -= IS('club') * .010 * S(.05, .0, cells(P + n1[:, None] * .02, 5.0))
 T.get('bump', lambda g: 0)(globals()); put(o.data, P + Nn * up_[:, None]); Nn = norms(o.data); log('밀어 넣기')
 
 # ---------------------------------------------------------------- 색
@@ -355,12 +412,21 @@ if T.get('ring'): col = mix(col, light, S(-.030, -.012, st) * S(.004, -.008, st)
 col = mix(col, col * .80, S(.4, 0, sc) * .36 * (1 - BE) * skin); col = mix(col, col * 1.08 + .004, S(.55, 1, sc) * S(.1, .5, n2) * .5 * skin)
 if fs: col = mix(col, mix(B_(acc), tip, S(.86, 1.02, uu)), fr * front * S(.72, .80, uu) * .85)
 if 'dome' in NM: m = IS('dome'); dc = mix(mix(B_(tone(T.get('dome', '#e8c79a'))), C('#fff2d6'), S(.30, .46, h[:, 1]) * .8), C('#a86c40'), S(.012, 0, gap) * .6); col = mix(col, dc * (1 + .12 * n2[:, None]), m)
+if SCU:
+    m = IS('scute'); q_ = T['armor']; pal = [tone(k) for k in q_['c']]; bt_ = np.array([e['big'] for e in SCU])[SI]; tn = np.array([e['tn'] for e in SCU])[SI]; ci = (tn * len(pal)).astype(int) % len(pal); sc_ = np.array(pal)[ci] * (.90 + .24 * np.modf(tn * 7.3)[0])[:, None]
+    sc_ = mix(sc_, C('#fff4dc'), S(.35, 1.0, Nn[:, 1] + n2 * .25) * q_.get('shine', .22)); sc_ = mix(sc_, sc_ * [.62, .56, .56], S(.62, 1.0, SR) * .75)
+    if q_.get('cb'): k1, k2 = tone(q_['cb'][0]), tone(q_['cb'][1]); bc_ = mix(mix(B_(k1), k2, S(.25, .95, SHh + n2 * .10)), k1 * .62, S(.80, 1.0, SR) * .6); sc_ = mix(sc_, bc_, bt_)
+    col = mix(col, sc_ * (1 + .10 * n2[:, None]), m); col = mix(col, tone(q_['base']), S(.09, .02, GV[NM.index('scute')]) * IS('body') * .75 * (1 - BE)) if 'base' in q_ else col; col = mix(col, col * .55, S(.014, 0, gap) * m * .7)
+if 'club' in NM: m = IS('club'); col = mix(col, mix(mix(B_(tone(T.get('clubc', ('#8a7a66', '#e8d6b0'))[0])), tone(T.get('clubc', ('#8a7a66', '#e8d6b0'))[1]), S(-.3, .9, Nn[:, 1] + n1 * .5 + n2 * .3)), C('#332a30'), S(.035, .0, cells(P + n1[:, None] * .02, 5.0)) * .45), m)
 if 'knob' in NM: col = mix(col, mix(B_(boneD), bone, S(-.3, .6, Nn[:, 1])), IS('knob'))
 pc = mix(mix(mix(B_(acc * .82), acc, S(-.05, .35, pv)), tip, S(.35, 1.0, pv + n2 * .1 + np.abs(pu) * .15)), C('#fff3d0'), S(.80, 1.05, pv + np.abs(pu) * .2) * .45); pc = mix(pc, pc * .76, S(.35, 0, vein) * .5); col = mix(col, pc, pm)
 if len(FE.PL):
     fi = np.array([q['i'] for q in plate.PL and [dict(i=0)] * len(plate.PL) + FE.PL or FE.PL])[pi]; fa, fb = tone(T.get('f1', sp['c'][2])), tone(T.get('f2', sp['c'][0])); fv_ = pv + np.abs(pu) * .12; fc = mix(mix(B_(fa * .85), fa, S(-.1, .4, pv)), C('#fff0cf'), S(.58, .62, fv_)); fc = mix(fc, fb, S(.68, .72, fv_)); fc = mix(fc, fc * .72, S(.4, 0, barb) * .55); fc = mix(fc, C('#fff3dc'), S(.13, .05, np.abs(pu)) * .8); col = mix(col, fc, fm)
 if 'horn' in NM: m = IS('horn'); h1, h2, h3 = [C(q) for q in T['horn']] if 'horn' in T else (boneD * .8, bone, mix(bone, C('#fffaf0'), .5)); hc = mix(mix(B_(h1), h2, S(.02, .35, ht + n2 * .05)), h3, S(.55, 1, ht)); hc = mix(hc, hc * [.80, .70, .58], S(.5, 1, np.cos(ht * 2 * np.pi * 6 + n2 * 2)) * S(.75, .5, ht) * .55); col = mix(col, hc, m)
 if 'crest' in NM: cc = mix(mix(B_(acc), tip, S(.55, .95, ht)), c3, S(.6, .9, np.cos(ht * 2 * np.pi * 3.5)) * S(.12, .2, ht) * .75); col = mix(col, cc, IS('crest') * S(.02, .10, ht))
+if T.get('hot'): GL = np.maximum(GL, (pm * S(.45, 1, pv) + IS('horn') * S(.50, .95, ht)) * T['hot'])
+if 'sail' in NM and T.get('sailc'):  # 돛: 밑은 몸빛, 위로 갈수록 화려하고 뼈대 사이에 눈알 무늬
+    k1, k2, k3 = (tone(q) for q in T['sailc']); m = IS('sail'); sc_ = mix(mix(B_(c1), k1, S(.02, .22, sv + n1 * .05)), k2, S(.50, .62, sv + n1 * .04)); sc_ = mix(sc_, k3, S(.80, .86, sv + n2 * .03)); w_ = (s - SA) / RAY; e_ = np.hypot(((w_ + .5) % 1 - .5) * RAY * .8, (sv - .40) * sH) / (.030 + .075 * sH / SH); sc_ = mix(sc_, k3, S(1.45, 1.25, e_) * (sH > .22)); sc_ = mix(sc_, tone(sp['c'][0]) * .45, S(1.0, .82, e_) * (sH > .22)); sc_ = mix(sc_, sc_ * .70, S(.80, 1, sr) * S(.03, .2, sv) * .55); col = mix(col, sc_, m * S(-.02, .05, sq))
 if T.get('lava'):
     k1, k2, k3 = (C(q) for q in T['lava']['c']); col = mix(col, k3, HA ** 2 * .55); col = mix(col, mix(B_(k2), k1, S(.55, 1, CR)), S(0, .5, CR)); GL = np.maximum(GL, CR * .95 + HA ** 3 * .25)
     GL = np.maximum(GL, pm * S(.35, 1, pv) * .55); GL = np.maximum(GL, IS('horn') * S(.62, 1, ht) * .7); tb_ = BE * S(.75, 1.25, y) * (z > .1) * S(.30, .05, x); col = mix(col, mix(B_(k2), k1, .55), tb_ * .55 * S(-.2, 1, np.cos(s * 2 * np.pi / .17))); GL = np.maximum(GL, tb_ * .45)
@@ -379,7 +445,7 @@ col = mix(col, np.where(IS('tongue')[:, None], tg, gum), MO)
 line_c = T.get('line') and C(T['line']); line_c = line_c if line_c is not None and line_c is not False else mix(c1, C('#1a0c18'), .72); col = mix(col, line_c, LP * S(.016, .006, lipd) * np.where(BE > .4, .55, .75) * ~bm); col = mix(col, line_c, SM * .7)
 nd = np.min([np.linalg.norm((P - p) * [1, .8, 1], axis=1) for p in NO], 0) / KW; col = mix(col, line_c * .8, S(.030, .018, nd) * .95)
 sk = np.linalg.norm(np.stack([x, y, z], 1) - EYE, axis=1); col = mix(col, line_c, S(ER * 1.10, ER * 1.0, sk) * .8); ck = np.linalg.norm((h * [0, 1, 1] + np.stack([hx, h[:, 1] * 0, h[:, 1] * 0], 1)) - [ex + er * .75, ey - er * 1.35, ez + er * .35], axis=1); col = mix(col, col * [1.0, .72, .62] + [.10, .02, .015], S(er * .95, er * .2, ck) * .42 * IS('head', 'jaw') * (1 - MO))  # 발그레한 볼
-col = mix(col, col * .62, S(.012, 0, gap) * (pm | fm | IS('horn', 'nail', 'crest')) * .7); col = T.get('paint', lambda g, c: c)(globals(), col)
+col = mix(col, col * .62, S(.012, 0, gap) * (pm | fm | IS('horn', 'nail', 'crest', 'club')) * .7); col = T.get('paint', lambda g, c: c)(globals(), col)
 paint(o, col); paint(o, np.repeat(np.clip(GL, 0, 1)[:, None], 3, 1), 'Msk'); o.data.materials.clear(); o.data.materials.append(mat()); log('칠하기')
 
 if STEP == 1:  # 눈과 이빨은 게임에서 붙이므로 여기서는 비슷한 것을 세운다
@@ -387,11 +453,11 @@ if STEP == 1:  # 눈과 이빨은 게임에서 붙이므로 여기서는 비슷�
     for sx in (-1, 1):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=60, radius=ER, location=(sx * EYE[0], -EYE[2], EYE[1])); e = bpy.context.object; bpy.ops.object.shade_smooth(); p = verts(e.data) / ER; g_ = unit([sx * .66, .06, .76]); q = np.arccos(np.clip(p @ g_, -1, 1)); c = mix(np.broadcast_to(C('#fbf5e6'), p.shape), C('#4a1c08'), S(.80, .76, q)); c = mix(c, C('#e9851c'), S(.72, .68, q)); c = mix(c, C('#120a0a'), S(.46, .42, q)); c = mix(c, C('#ffffff'), S(.18, .14, np.arccos(np.clip(p @ unit([sx * .46, .44, .76]), -1, 1)))); c = mix(c, lidc, S(.62, .66, p @ unit([-sx * .2, .95, .1]))); paint(e, c); e.data.materials.append(mat())
     for c_ in CONES: p, d, l, r = np.array(c_[1:4]), np.array(c_[4:7]), c_[7], c_[8]; u_ = unit(np.cross(d, [.1, .3, 1])); v_ = np.cross(d, u_); w_ = np.linspace(0, 2 * math.pi, 10)[:-1]; V = np.vstack([p - d * l * .2 + (u_ * math.cos(q) + v_ * math.sin(q)) * r for q in w_] + [p + d * l]); q = obj('c', V, np.array([[i, (i + 1) % 9, 9] for i in range(9)])); paint(q, np.broadcast_to(bone, V.shape)); q.data.materials.append(mat())
-    cy = .95 if not sp.get('neckUp') else 1.35; fr_ = .74 if not sp.get('neckUp') else .92; fr_ = .98 if fly else fr_; hc = HB[:3, 3] + [0, .12, .15]; shots(OUT, [('a', (2.9, 2.0, 4.2), (0, cy, -.1), fr_), ('s', (5.4, 1.5, .1), (0, cy, -.15), fr_), ('f', tuple(hc + [-1.35, .25, 2.2]), tuple(hc), .56 if not fs else .7), ('b', (-3.2, 2.6, -4.0), (0, cy, -.1), fr_)], 560); log('끝'); sys.exit(0)
+    cy = .95 if not sp.get('neckUp') else .60 + sp['neckUp'] * .83; fr_ = .74 if not sp.get('neckUp') else .62 + sp['neckUp'] * .33; fr_ = .98 if fly else fr_; hc = HB[:3, 3] + [0, .12, .15]; shots(OUT, [('a', (2.9, 2.0, 4.2), (0, cy, -.1), fr_), ('s', (5.4, 1.5, .1), (0, cy, -.15), fr_), ('f', tuple(hc + [-1.35, .25, 2.2]), tuple(hc), .56 if not fs else .7), ('b', (-3.2, 2.6, -4.0), (0, cy, -.1), fr_)], 560); log('끝'); sys.exit(0)
 
 # ---------------------------------------------------------------- 가볍게 줄이고 그림으로 굽는다
 low.hide_render = False; active(low); apply(low, 'DECIMATE', ratio=T.get('tris', 13000) / (len(low.data.polygons) * 2)); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.object.mode_set(mode='OBJECT')
-IM = unwrap_bake(o, low, lambda c: np.where((np.linalg.norm(c - hc_, axis=1) < .55 * KW), 1.4, 1.0) if (hc_ := HB[:3, 3] + [0, .1, .2]) is not None else 1, 1024, .03, .07, lambda v: np.array([dict(arm=1, wing=1, foot=2, leg=3, toe=3, nail=3, feather=4, sail=4, plate=5, horn=5, crest=5, frill=6, jaw=7, tongue=8, beak2=7).get(n, 0) for n in NM])[np.stack([val(p, v) for p in PARTS]).argmin(0)]); m = low.data; v, n, li, uv = tris(m)
+IM = unwrap_bake(o, low, lambda c: np.where((np.linalg.norm(c - hc_, axis=1) < .55 * KW), 1.4, 1.0) if (hc_ := HB[:3, 3] + [0, .1, .2]) is not None else 1, 1024, .03, .07, lambda v: np.array([dict(arm=1, wing=1, foot=2, leg=3, toe=3, nail=3, feather=4, sail=4, plate=5, horn=5, crest=5, club=5, frill=6, jaw=7, tongue=8, beak2=7).get(n, 0) for n in NM])[np.stack([val(p, v) for p in PARTS]).argmin(0)]); m = low.data; v, n, li, uv = tris(m)
 def patch(names, NW=.035):
     """깃, 날개처럼 얇은 부위는 굽는 광선이 반대쪽을 집기 쉽다. 가장 가깝고 같은 쪽을 보는 점의 색과 결을 바로 옮긴다"""
     from mathutils import kdtree
@@ -414,6 +480,8 @@ patch(('feather', 'wing', 'sail'))
 # 뼈 비율: 가까운 살의 뼈를 섞는다. 머리와 턱은 서로 섞이지 않게 부위를 가린다
 lg = np.stack([val(p, v) for p in PARTS]).argmin(0); D_, W_ = [], []; vq = v.copy()
 if 'sail' in NM: m_ = lg == NM.index('sail'); vq[m_] = np.array([spot(float(q))[0][:3] for q in sail_uv(v[m_])[3]])  # 돛은 바로 아래 등뼈를 따라간다
+if SCU:  # 갑옷은 한 장이 통째로 바로 밑의 살을 따라간다
+    m_ = np.flatnonzero(lg == NM.index('scute')); d_ = np.stack([scd(v[m_].T, e)[0] for e in SCU]); vq[m_] = np.array([e['c'] - e['N'] * .06 for e in SCU])[d_.argmin(0)]
 for pi_, p in enumerate(PARTS):
     away = .0 if p.name not in ('head', 'jaw', 'tongue', 'beak', 'beak2') else 1; pen = np.zeros(len(v))
     if p.name in ('jaw', 'tongue', 'beak2'): pen = np.where(np.isin(lg, [i for i, q in enumerate(PARTS) if q.name in ('head', 'beak', 'horn', 'plate')]), .25, 0)

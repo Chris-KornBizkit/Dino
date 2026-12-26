@@ -1,4 +1,4 @@
-# 인수인계 (v0.21.0 기준, 2026-12-26)
+# 인수인계 (v0.22.0 기준, 2026-12-26)
 
 ## 1. PC에서 시작하기
 
@@ -59,7 +59,7 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 | `www/js/city.js` | 우르하라 건물. 벽돌 줄눈이 세상 좌표에 맞춰지므로 건물은 90도 단위로만 돌린다 |
 | `www/js/skin.js` | 이음새 없는 몸: 거리 식(`Flesh`) → 껍질 → 뼈 비율. 종을 늘리려면 `Skin.make[종 번호]`를 더한다. 뼈는 몸통을 포함해 16개까지. 껍질 범위(`ticks`)는 몸보다 두 칸 이상 넉넉해야 구멍이 안 생긴다. 주소에 `?body=0`을 붙이면 옛 몸 |
 | `www/js/toon.js` | 만화풍 공룡. 제작기 하나(`Toon.make`)가 `SP`의 값(몸집, 머리, 장식, 무늬)으로 모든 종을 빚는다. 머리 모양은 `Toon.head`. 껍질의 점에는 색 대신 무늬(배·줄무늬·입안)를 담고 색은 종마다 네 가지만 쓴다. 주소에 `?toon=0`을 붙이면 예전 사실풍 |
-| `www/dino/번호.js` | Blender로 빚어 구운 몸(모양, 색 그림, 결 그림). `Skin.baked`에 번호를 넣은 종만 쓰며 지금은 들판의 0~8번, 우두머리(9, 19, 29), 메갈로사르(30)다. 다음은 산지와 설원의 나머지 종이다. 결 그림(nrm)의 투명도에는 스스로 빛나는 정도(용암, 오로라)가 담긴다. 받지 못하면 `Toon.make`가 빚은 몸이 대신 나온다. 다시 만들기: `blender -b --factory-startup --python tools/blender/dino.py -- 나올폴더 번호 2` 뒤에 `python tools/blender/pack.py 나올폴더 번호`(끝을 `1`로 주면 굽지 않고 모양만 찍는다). 종마다 다른 색과 손질은 `tools/blender/dinos.py`, 뼈 자리는 `tools/blender/bones/`에 있고 `node tools/blender/bones.mjs 번호,번호`로 게임에서 뽑는다. 갑옷, 곤봉 꼬리, 털은 아직 `dino.py`에 없다. 메갈로사르(30)만 `sculpt.py -- 나올폴더 .014 2`로 따로 빚었다. 한 종에 메모리를 약 11MB 쓰므로 지역을 옮길 때 `Skin.trim`이 안 쓰는 종을 치운다. 새 종은 `sw.js` 목록에도 넣는다 |
+| `www/dino/번호.js` | Blender로 빚어 구운 몸(모양, 색 그림, 결 그림). `Skin.baked`에 번호를 넣은 종만 쓰며 지금은 들판 0~8번, 산지 10~18번, 우두머리(9, 19, 29), 메갈로사르(30)다. 다음은 설원 20~28번이다. 결 그림(nrm)의 투명도에는 스스로 빛나는 정도(용암, 오로라)가 담긴다. 받지 못하면 `Toon.make`가 빚은 몸이 대신 나온다. 다시 만들기: `blender -b --factory-startup --python tools/blender/dino.py -- 나올폴더 번호 2` 뒤에 `python tools/blender/pack.py 나올폴더 번호`(끝을 `1`로 주면 굽지 않고 모양만 찍는다). 종마다 다른 색과 손질은 `tools/blender/dinos.py`, 뼈 자리는 `tools/blender/bones/`에 있고 `node tools/blender/bones.mjs 번호,번호`로 게임에서 뽑는다. 갑옷(`armor`)은 몸 겉면을 찾아 돌과 뼈판을 붙이고, 가시(`flank`, `plates: spike`)와 곤봉 꼬리(`club`)도 있다. 털은 아직 `dino.py`에 없다. 메갈로사르(30)만 `sculpt.py -- 나올폴더 .014 2`로 따로 빚었다. 한 종에 메모리를 약 11MB 쓰므로 지역을 옮길 때 `Skin.trim`이 안 쓰는 종을 치운다. 새 종은 `sw.js` 목록에도 넣는다 |
 | `www/js/toonman.js` | 만화풍 사람. `models.js`의 사람 만들기를 덮어쓴다. 팔다리 길이는 `HK` |
 | `www/js/folk.js`, `www/dino/이름.js` | 주인공 여섯 명. Blender로 빚어 구운 몸에 뼈를 잇고, 눈·눈썹·입은 게임에서 그려 얼굴에 입힌다(`HERO[].look.face`). 몸짓은 `models.js`의 사람 동작을 쓴다. 받지 못하면 `toonman.js`의 옛 모습이 나온다. 다시 만들기: `blender -b --factory-startup --python tools/blender/human.py -- 결과폴더 이름 2` 뒤에 `python tools/blender/folk.py 결과폴더 이름`. 이름은 boy, mid, strong, girl, maid, lady이고 몸집·옷·머리·색은 `tools/blender/people.py`에 있다. 끝을 `1`로 주면 굽지 않고 모양만 찍는다 |
 | `www/js/toonworld.js` | 만화풍 배경 색: 땅·풀·물·하늘의 셰이더와 테두리 선, 지역별 색(`gc`, `gp`, `gs`) |
