@@ -148,7 +148,7 @@ Skin.make[5] = function* (B, L, bones, sp) {
 };
 
 /** Blender 에서 구운 몸(www/dino/번호.js)이 있는 종. 받지 못하면 제작기로 빚은 몸을 쓴다 */
-Skin.baked = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 29, 30]);
+Skin.baked = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
 Skin.load = id => new Promise((ok, no) => { if (window.DINO && DINO[id]) return ok(); const s = document.createElement('script'); s.src = `dino/${id}.js`; s.onload = ok; s.onerror = no; document.head.append(s); }).then(() => Promise.all(['col', 'nrm'].map(k => { const i = new Image(); i.src = DINO[id][k]; return i.decode().then(() => i); })));
 Skin.tex = im => im.map(i => { const gl = R.gl, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.activeTexture(gl.TEXTURE0); return t; });
 /* 점 하나는 20바이트: 자리 6, 결 방향 4, 그림 자리 4, 뼈 3, 비율 3 */
