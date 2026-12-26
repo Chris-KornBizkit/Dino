@@ -33,11 +33,11 @@ const Cave = {
   mid: z => { const Z = ZONES.cave, w = Z.w || [5, .1, 0, 0]; return Math.sin(z * w[1] + w[2]) * w[0] * smooth(-17, -8, z) * smooth(13, 5, z); },
   fill() {
     const n = this.n, r = this.rnd(n, 1), L = this.pool(n), lv = this.lv(n), add = (sp, z, lord) => { const m = newDino(sp), x = this.mid(z); Game.wild.push({ sp, lv, m, x, z, y: groundH(World.Z, x, z), ry: 0, t: 0, st: 0, cv: 1, home: 1, lord, s: lord ? m.size * 1.6 : SP[sp].s * 1.3 }); };
-    this.open = false; if (this.boss(n)) { const B = [...L].sort((a, b) => b.s - a.s).slice(0, 3), s = B[this.part(n) / CAVE.el.length % B.length | 0]; add(s.id, -9, { i: CAVE.lord[this.el(n)], sp: s.id, lv, cave: 1 }); } else for (const z of [2, -10]) add(pick2(r, L).id, z);
+    this.open = false; if (this.boss(n)) { /* 나는 공룡과 작은 공룡은 몸이 빨라 차례가 너무 자주 돌아오므로 굴지기로 쓰지 않는다 */ const B = L.filter(s => s.b !== 'flyer' && (s.s >= .9 || n <= CAVE.boss)).sort((a, b) => b.s - a.s).slice(0, 3), s = B[this.part(n) / CAVE.el.length % B.length | 0]; add(s.id, -9, { i: CAVE.lord[this.el(n)], sp: s.id, lv, cave: 1 }); } else for (const z of [2, -10]) add(pick2(r, L).id, z);
     Snd.pre = this.boss(n) ? 'l_cave' : 'b_cave';
   },
   foes(w) {
-    const n = this.n, L = this.pool(n), up = this.up(n), k = w.lord ? 2 : n < 4 ? 1 : n < 12 ? 2 : 3, o = [makeDino(w.sp, w.lv, { up })]; for (let i = 0; i < k; i++) o.push(makeDino(pick(L).id, Math.max(1, w.lv - (w.lord ? 4 : 1 + (i & 1))), { up })); return o;
+    const n = this.n, L = this.pool(n), up = this.up(n), E = CAVE.ease[this.el(n)] || [1, 1], k = w.lord ? 2 : n < 4 ? 1 : n < 12 ? 2 : 3, o = [makeDino(w.sp, w.lv, { up: w.lord ? E[0] * (1 + (up - 1) * E[1]) : up })]; for (let i = 0; i < k; i++) o.push(makeDino(pick(L).id, Math.max(1, w.lv - (w.lord ? 4 : 1 + (i & 1))), { up })); return o;
   },
   /* ---- 오가기 ---- */
   /** 문을 눌렀을 때: 들판의 입구에서는 층을 고르고, 굴 안에서는 다음 층으로 간다 */
