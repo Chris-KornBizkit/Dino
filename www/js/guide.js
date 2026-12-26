@@ -41,7 +41,7 @@ const Guide = {
   place() {
     const G = GUIDE[this.on]; if (!G) return; const h = $('#guideH'), b = $('#guideB'), e = G.at && $(G.at), W = innerWidth, H = innerHeight, r = e ? e.getBoundingClientRect() : null, on = !!r && r.width > 0, bw = b.offsetWidth, bh = b.offsetHeight; h.classList.toggle('no', !on);
     if (!on) { h.style.cssText = `left:${W / 2}px;top:${H / 2}px;width:0;height:0`; b.style.left = (W - bw) / 2 + 'px'; b.style.top = (H - bh) / 2 + 'px'; return; }
-    const m = G.m || 7, x = r.left - m, y = r.top - m, w = r.width + m * 2, v = r.height + m * 2; h.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${v}px;border-radius:${getComputedStyle(e).borderRadius === '50%' ? '50%' : '22px'}`;
+    const m = G.m || 7, x = r.left - m, y = r.top - m, w = r.width + m * 2, v = r.height + m * 2; h.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${v}px;border-radius:${getComputedStyle(e).borderRadius === '50%' ? '50%' : '18px'}`;
     let l = clamp(x + w / 2 - bw / 2, 10, W - bw - 10), t = y + v / 2 > H / 2 ? y - bh - 16 : y + v + 16; if (t < 10 || t + bh > H - 10) { t = clamp(y + v / 2 - bh / 2, 10, H - bh - 10); l = x + w / 2 > W / 2 ? Math.max(10, x - bw - 16) : Math.min(W - bw - 10, x + w + 16); } b.style.left = l + 'px'; b.style.top = t + 'px';
   },
   off() { Game.p.opt.tips = false; this.t0 = 0; this.ok(); UI.toast('설정에서 다시 켤 수 있습니다'); },

@@ -169,7 +169,7 @@ const Story = {
     let h = `<h3>큰 임무 <small>${p.quest}/${QUESTS.length}</small></h3>${q ? row('flag', q.t, `${q.d} (${Math.min(q.n, Game.qProg())}/${q.n})`, go('questGo', ''), p.trk ? '' : 'ok') : row('check', '모든 큰 임무를 마쳤습니다', '달품의 노래가 어디든 함께합니다', '')}`;
     h += `<h3>주민의 부탁 <small>${p.rd.length}/${Object.keys(REQ).length}</small></h3>` + on.map(id => { const r = REQ[id], f = this.full(p, id); return row(f ? 'check' : 'talk', r.t, `${f ? this.who(r.by).n + '에게 돌아가 이야기한다.' : r.d + ` (${this.have(p, id)}/${r.g.n})`}`, go('reqGo', id), p.trk === id ? 'ok' : ''); }).join('');
     const L = []; for (const id in REQ) if (p.req[id] === undefined && this.next(p, REQ[id].by) === id && p.stats.talk) L.push(id); h += L.map(id => row('home', this.who(REQ[id].by).n, `부탁이 있어 보입니다. 권장 Lv ${REQ[id].lv}`, go('npcGo', REQ[id].by, '만나기', ''))).join('') || (on.length ? '' : `<p class="hint">${p.rd.length === Object.keys(REQ).length ? '모든 부탁을 들어주었습니다.' : '큰 임무를 진행하면 새로운 부탁이 생깁니다.'}</p>`);
-    const S = new Set(p.rd.map(id => REQ[id].song)); h += `<h3>달지기의 자장가 <small>${this.doneN(p)}/${SONG.length}</small></h3><div class="song">${SONG.map((s, i) => S.has(i) ? `<p>${s}</p>` : '<p class="no">· · ·</p>').join('')}</div>`;
+    const S = new Set(p.rd.map(id => REQ[id].song)); h += `<h3>달지기의 자장가 <small>${this.doneN(p)}/${SONG.length}</small></h3><div class="song">${SONG.map((s, i) => S.has(i) ? `<p>${s}</p>` : '').join('')}${S.size < SONG.length ? `<p class="no">${S.size ? `아직 ${SONG.length - S.size}구절이 비어 있습니다` : '주민의 부탁을 들어주면 노랫말이 한 구절씩 모입니다'}</p>` : ''}</div>`;
     if (p.quest) h += `<h3>지나온 길</h3>` + QUESTS.slice(0, p.quest).map(q => row('check', q.t, q.d, '', 'dim')).join(''); return h;
   }
 };

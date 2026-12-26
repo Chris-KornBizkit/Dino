@@ -2,7 +2,7 @@
   "appId": "com.moonfeather.chronicle",
   "appName": "다이노 에이지",
   "webDir": "www",
-  "backgroundColor": "#2a1408",
+  "backgroundColor": "#101c1b",
   "plugins": {
     "SystemBars": {
       "hidden": true,
