@@ -1,4 +1,4 @@
-// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [story] [nest] [boss] [guide] [balance]
+// 자동 검사. 사용: node tests/run.mjs [save] [play] [stuck] [app] [ui] [sound] [town] [room] [story] [nest] [boss] [guide] [hunt] [balance]
 //   save    v0.2에서 만든 레벨 10 기록이 그대로 이어지는지
 //   play    새 게임 → 촌장 → 전투 → 길들이기, 무기 10종
 //   stuck   필드 공룡이 갇히지 않는지, 출입구까지 길이 있는지
@@ -12,12 +12,13 @@
 //   boss    큰 공격 예고와 끊기, 방어, 우두머리마다 다른 버릇, 난이도, 달그림자
 //   guide   처음 안내가 알맞은 때 한 번씩 뜨고 저장되는지, 속도 표시
 //   folk    주인공 여섯 명의 몸이 온전한지, 고르기와 바꾸기, 저장, 받지 못했을 때의 모습
+//   hunt    자동사냥이 알맞은 상대만 찾아 싸우고, 멈출 때 멈추는지
 //   balance 무기별 승률 (오래 걸림)
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { serve } from '../scripts/serve.mjs';
 
-const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'nest', 'box', 'boss', 'guide', 'skin', 'folk'];
+const want = process.argv.slice(2).length ? process.argv.slice(2) : ['save', 'play', 'stuck', 'app', 'ui', 'sound', 'town', 'room', 'story', 'nest', 'box', 'boss', 'guide', 'skin', 'folk', 'hunt'];
 const srv = await serve(0), URL0 = `http://127.0.0.1:${srv.address().port}/`;
 const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0; const ok = (c, m, x = '') => { if (!c) bad++; console.log(c ? '  ✓' : '  ✗', m, x); };
@@ -250,6 +251,21 @@ const T = {
       /* 전투에 나가면 각성한 만큼 기운을 더 갖고 시작한다 */
       Game.enter('field', ZONES.field.spawn); Game.startBattle({ sp: 0, lv: 3 }); const u = Battle.units.find(u => u.d === d); o.fight = u.en === 5 && u.aw === 3 && Battle.units.filter(u => u.foe).every(u => !u.aw && u.en === 2); return o;
     }); await quit(g.p); ok(r.breed, '짝짓기 2000번: 정해진 성장률과 기술만 나옴'); ok(r.gen, '세대를 거치면 좋아지되 한도가 있음'); ok(r.dis && r.paid, '두 마리를 골라야 짝지을 수 있고 값을 치름'); ok(r.early && r.wins > 5 && r.wins < 25, '이기면 알이 따뜻해짐', `${r.wins}번`); ok(r.dot && r.hatch && r.skill, '깨우면 물려받은 기술을 가진 새끼가 나옴', [r.dot, r.hatch, r.skill].join()); ok(r.low && r.awake, '각성 세 단계: 레벨·재료·능력치'); ok(r.save && r.save2, '알·각성·기술이 저장됨', [r.save, r.save2].join()); ok(r.keep && r.free && r.mine, '놓아주기는 물어본 뒤에만, 우리의 공룡만'); ok(r.evil, '이상한 기록은 걸러 냄'); ok(r.shop, '달빛가루는 팔지 않음'); ok(r.fight, '각성한 만큼 기운을 더 갖고 싸움'); ok(!g.err.length, '오류 없음', g.err[0]); await g.close();
+  },
+  async hunt() {
+    const g = await open(), { p, step, until } = g; await p.evaluate(() => { UI.show('#title', false); const q = Game.p = Game.fresh(5, '마루'); Object.assign(q, { lv: 9, quest: 3 }); q.stats.talk = 1; q.dex[0] = 2; q.team = [makeDino(0, 9), makeDino(1, 9)]; q.eggs = [{ sp: 3, g: rollGrowth(SP[3]), w: 100 }]; Game.healAll(); Game.enter('village', [0, 20, PI]); });
+    await step(3); ok(await p.evaluate(() => $('#huntB').hidden && !Hunt.can()), '마을에서는 사냥 단추가 없음'); await p.evaluate(() => { World.load('field'); Game.enter('field', ZONES.field.spawn); }); await step(3); ok(await p.evaluate(() => !$('#huntB').hidden && !Game.p.opt.hcatch), '들판에서는 단추가 있고 길들이기는 꺼져 있음');
+    await p.click('#huntB'); await p.click('[data-a=huLv][data-v="1"]'); ok(await p.evaluate(() => Hunt.max() === 10 && !Hunt.on), '상대의 세기를 고름'); await p.click('[data-a=huGo]'); await step(2);
+    ok(await p.evaluate(() => Hunt.on && !UI.sheetOn && !Game.p.opt.auto && Hunt.auto()), '시작하면 전투 설정을 바꾸지 않고 저절로 싸움');
+    /* 누르지 않아도 걸어가서 세 번 이긴다. 우두머리와 강한 공룡은 고르지 않는다 */
+    await p.evaluate(() => { window.met = []; const o = Game.startBattle; Game.startBattle = function (w) { met.push([w.lv, !!w.lord]); return o.call(this, w); }; }); const three = await until(() => Hunt.log.win >= 3 || !Hunt.on, 2600); const a = await p.evaluate(() => ({ met, L: Hunt.log, on: Hunt.on, why: Hunt.tell, w: Game.p.stats.win, max: Hunt.max(), lv: Game.p.lv, z: World.id })); ok(three && a.on && a.L.win === a.w && a.w >= 3 && a.z === 'field', '손대지 않아도 세 번 이김', JSON.stringify({ win: a.w, exp: a.L.exp, gold: a.L.gold, t: Math.round(a.L.t) })); ok(a.met.every(([l, b]) => l <= a.max && !b), '우두머리와 강한 공룡은 피함', a.met.map(m => m[0]).join());
+    await until(() => !Battle.on, 900); await p.evaluate(() => { const L = World.Z.lord; Game.wild.forEach(w => { if (!w.lord) w.skip = 1e9; }); Game.pc.x = L.x; Game.pc.z = L.z - 2.2; Game.safe = 0; Game.route = null; }); await step(4); ok(await p.evaluate(() => !Battle.on), '우두머리 곁을 지나가도 싸움이 시작되지 않음');
+    /* 직접 움직이면 멈춘다 */ await p.evaluate(() => Input.keys.add('w')); await step(2); await p.evaluate(() => Input.keys.clear()); ok(await p.evaluate(() => !Hunt.on && !UI.sheetOn && !Hunt.auto()), '직접 움직이면 멈추고 다시 직접 싸움');
+    /* 알이 깨어나려 하면 멈추고 알린다 */ await p.evaluate(() => { Game.enter('field', ZONES.field.spawn); Hunt.start(); Game.p.eggs[0].w = 0; }); await step(3); ok(await p.evaluate(() => !Hunt.on && UI.sheetOn && $('#sheetB').textContent.includes('알이 깨어나려고')), '알이 깨어나려 하면 멈춤'); await p.evaluate(() => { Game.p.eggs = []; UI.close(); });
+    /* 전투 중에 자동을 끄면 그 자리에서 직접 싸운다 */ await p.evaluate(() => { Hunt.start(); Game.safe = 0; Game.startBattle({ sp: 0, lv: 2 }); UI.acts.auto(); }); ok(await p.evaluate(() => Hunt.on && !Hunt.auto() && !Game.p.opt.auto) && await until(() => !!UI.cmdDone, 300), '전투 중에 끄면 명령을 고를 수 있음'); await quit(p); await p.evaluate(() => { Hunt.stop(); UI.close(); });
+    /* 도감에 없는 공룡은 켰을 때만, 정한 횟수까지만 피리를 분다 */ const c = await p.evaluate(() => { const q = Game.p, o = {}, U = (x, hp) => ({ hp, st: { hp: 100 }, ...x }), me = U({ hero: 1 }, 90), pal = U({}, 90), fr = U({ foe: 1, sp: 0 }, 60), nw = U({ foe: 1, sp: 2 }, 80), b = { lord: null, A: () => [me, pal], E: () => [fr, nw] }; Hunt.on = true; Hunt.quit = false; Hunt.begin(); q.bag.reed = 5; q.bag.silver = 0; q.opt.hcatch = false; o.off = Hunt.act(b, me) === null; q.opt.hcatch = true; o.old = Hunt.act(b, me).tg === fr; b.E = () => [nw]; o.hit = Hunt.act(b, me).tg === nw && Hunt.act(b, me).k === 'atk'; nw.hp = 30; o.pal = Hunt.act(b, pal).k === 'guard'; const ks = [1, 2, 3, 4].map(() => Hunt.act(b, me)); o.max = ks.slice(0, 3).every(a => a.k === 'tame' && a.it === 'reed') && ks[3] === null; Hunt.begin(); q.bag.reed = 0; o.none = Hunt.act(b, me) === null; q.bag.reed = 5; q.dex[2] = 2; o.had = Hunt.act(b, me) === null; Hunt.on = false; return o; }); ok(Object.values(c).every(Boolean), '길들이기는 켰을 때, 새 공룡에게만, 세 번까지', JSON.stringify(c));
+    /* 지면 멈추고 마을에서 결과를 본다 */ await p.evaluate(() => { World.load('field'); Game.enter('field', ZONES.field.spawn); Hunt.start(); Hunt.log.win = 2; Battle.on = false; const g0 = Game.go; Game.afterBattle('lose', { res: 'lose', gold: 0, exp: 0, items: [], tamed: [], ups: [] }); }); await p.waitForFunction(() => World.id === 'village' && !Game.busy, null, { timeout: 30000 }); await step(3); ok(await p.evaluate(() => !Hunt.on && UI.sheetOn && $('#sheetB').textContent.includes('쓰러져') && !$('[data-a=huGo]')), '지면 마을에서 결과를 알림');
+    ok(await p.evaluate(() => { const s = Game.sanitize({ ...JSON.parse(JSON.stringify(Game.p)), hunt: 2 }), b = Game.sanitize({ hunt: 'x', opt: { hcatch: 'y' } }); return s.hunt === 2 && s.opt.hcatch === true && b.hunt === 1 && b.opt.hcatch === false; }), '고른 값이 저장됨'); ok(!g.err.length, '오류 없음', g.err.join(' | ')); await g.close();
   },
   async box() {
     const g = await open(); const r = await g.p.evaluate(async () => {

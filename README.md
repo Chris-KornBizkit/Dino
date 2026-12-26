@@ -1,4 +1,4 @@
-# 다이노 에이지 (v0.24.1)
+# 다이노 에이지 (v0.25.0)
 
 네 강이 만나는 도시 우르하라에서 시작하는 오리지널 3D 턴제 공룡 육성 RPG입니다. 외부 게임 엔진, 외부 그래픽, 외부 음원을 쓰지 않습니다. 음악도 직접 작곡하고 합성했습니다.
 
@@ -60,6 +60,7 @@ APK는 GitHub이 만든다. `main`에 코드를 올리면 `.github/workflows/apk
 | `www/js/nest.js` | 알, 짝짓기, 각성, 놓아주기 |
 | `www/js/boss.js` | 우두머리의 큰 공격과 버릇 |
 | `www/js/guide.js` | 처음 안내와 속도 표시 |
+| `www/js/hunt.js` | 자동사냥 |
 | `www/js/shell.js` | 휴대폰 앱의 뒤로 가기, 버전 표시 |
 | `www/js/audio.js` | 음악·효과음 재생 |
 | `www/js/textures.js` | 질감 그림 (자동 생성) |

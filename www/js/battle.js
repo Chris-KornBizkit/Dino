@@ -40,7 +40,7 @@ const Battle = {
       u.guard = false; u.en = Math.min(5, u.en + 1); for (const k in u.buf) if (--u.buf[k].t < 0) delete u.buf[k]; this.act = u; UI.battleTags();
       if (u.burn > 0) { u.burn--; FX.burst([u.pos[0], u.pos[1] + .8, u.pos[2]], '#ff7a2a', 10, 1.5, .2, 2); this.hurt(u, Math.max(1, Math.round(u.st.hp * .06)), { tag: '화상' }); await this.wait(.45); if (u.hp <= 0) { u.ct = this.gap(u); continue; } }
       if (u.stun > 0) { u.stun--; UI.pop(u, '움직일 수 없다', 'sub'); await this.wait(.6); u.ct = this.gap(u); continue; }
-      const a = u.lord ? Boss.turn(this, u) : u.foe ? this.ai(u) : (Game.p.opt.auto ? (this.bond >= 100 ? { k: 'union', tg: this.E().reduce((a, b) => a.hp > b.hp ? a : b) } : this.ai(u)) : await UI.battleCommand(u)); await this.exec(u, a); this.act = null; u.ct = this.gap(u); await this.wait(.18);
+      const a = u.lord ? Boss.turn(this, u) : u.foe ? this.ai(u) : (Hunt.auto() ? Hunt.act(this, u) || (this.bond >= 100 ? { k: 'union', tg: this.E().reduce((a, b) => a.hp > b.hp ? a : b) } : this.ai(u)) : await UI.battleCommand(u)); await this.exec(u, a); this.act = null; u.ct = this.gap(u); await this.wait(.18);
     }
     await this.wait(.5); await this.finish(this.fled ? 'flee' : this.A().length ? 'win' : 'lose');
   },
@@ -99,7 +99,7 @@ const Battle = {
   rain(k, T, n) { for (let i = 0; i < n; i++) { const t = T[i % T.length], x = t.pos[0] + rand(-.8, .8), z = t.pos[2] + rand(-.7, .7); this.wait(i * .022).then(() => this.fly(k, .26, q => [x + (1 - q) * 1.2, lerp(6.5, .15, q), z + (1 - q) * 1.6], { s: k === 'shard' ? rand(.7, 1.3) : 1 })); } },
   bolt(t) { const B = [t.pos[0], 0, t.pos[2]]; this.effect('bolt', B, 1, .16, rand(TAU)); this.effect('ring', [B[0], .08, B[2]], 2.4, .35); },
   /** 박자 고리: 맞춰 누르면 아군 공격은 강해지고, 적의 공격은 막아낸다 */
-  timing(u, t) { if (Game.p.opt.auto || Game.p.opt.notime) return this.wait(.3).then(() => 1); const id = u.foe ? 'block' : 'ring', first = Guide.need(id); return (first ? Guide.ring(this, id, t) : Promise.resolve()).then(() => UI.ring(t, !!u.foe, first ? 1.7 : 1)).then(q => { const v = u.foe ? [1, .72, .4][q] : [1, 1.15, 1.35][q]; if (u.foe && q) { t.m.guard = 1; setTimeout(() => { t.m.guard = 0; }, 700); if (q === 2) this.gain(12); } return v; }); },
+  timing(u, t) { if (Hunt.auto() || Game.p.opt.notime) return this.wait(.3).then(() => 1); const id = u.foe ? 'block' : 'ring', first = Guide.need(id); return (first ? Guide.ring(this, id, t) : Promise.resolve()).then(() => UI.ring(t, !!u.foe, first ? 1.7 : 1)).then(q => { const v = u.foe ? [1, .72, .4][q] : [1, 1.15, 1.35][q]; if (u.foe && q) { t.m.guard = 1; setTimeout(() => { t.m.guard = 0; }, 700); if (q === 2) this.gain(12); } return v; }); },
   /** 합동 공격: 유대가 가득 차면 아군 모두가 한꺼번에 달려든다 */
   async union(u, a) {
     this.bond = 0; UI.bond(0); const P = this.A(); let t = a.tg; UI.banner('합동 공격', '#8f4a30'); Snd.play('crit'); R.flash = .4; this.foc = { u, t: u }; for (const x of P) FX.rise(x.pos, '#ffce7a', 26); await this.wait(.65);
@@ -107,7 +107,7 @@ const Battle = {
     this.bond = 0; UI.bond(0); await this.wait(.4); this.foc = null;
   },
   async tame(u, a) {
-    const t = a.tg, p = Game.p; if (!(p.bag[a.it] > 0)) return; this.foc = { u, t, w: 1 }; p.bag[a.it]--; const hpr = t.hp / t.st.hp, tm = await UI.tameBar(clamp(.5 - hpr * .3, .16, .5)); u.m.pipe = true; Snd.play('flute');
+    const t = a.tg, p = Game.p; if (!(p.bag[a.it] > 0)) return; this.foc = { u, t, w: 1 }; p.bag[a.it]--; const hpr = t.hp / t.st.hp, tm = Hunt.auto() ? 1.15 : await UI.tameBar(clamp(.5 - hpr * .3, .16, .5)); u.m.pipe = true; Snd.play('flute');
     await this.tween(1, q => { if (Math.random() < .35) FX.emit(lerp(u.pos[0], t.pos[0], q) + rand(-.2, .2), 1.3 + Math.sin(q * 9) * .35, lerp(u.pos[2], t.pos[2], q), 0, .5, 0, [1, .88, .5], .24, .7, 0); t.m.root.p[1] = Math.abs(Math.sin(q * 9)) * .14; }); u.m.pipe = false; this.foc = null;
     if (Math.random() < tameChance(t.sp, t.lv, hpr, p.lv, a.it, tm, (p.hero === 2 ? 1.25 : 1) * (u.wt && u.wt.tame || 1))) { t.hp = Math.max(1, t.hp); t.gone = true; FX.burst([t.pos[0], t.pos[1] + .8, t.pos[2]], '#ffe08a', 40, 3.5, .26, -1); Snd.play('tame'); t.m.o.a = 0; t.d.hp = Math.min(t.hp, dinoStat(t.d).hp); delete t.d.wild; this.tamed.push(t); const first = p.dex[t.sp] !== 2; p.dex[t.sp] = 2; p.stats.tame++; (p.team.length < 5 ? p.team : p.ranch).push(t.d); UI.banner(`${t.n}와 친구가 되었다!`, '#c98a2c'); await this.wait(1.1); if (first) UI.toast(`도감에 ${SP[t.sp].n} 등록`); else if (!p.team.includes(t.d)) UI.toast('공룡 가방으로 갔습니다'); }
     else { UI.pop(t, '고개를 돌렸다', 'sub'); Snd.play('fail'); await this.wait(.6); }

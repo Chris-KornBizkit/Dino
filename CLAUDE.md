@@ -26,7 +26,7 @@
 
 ## 코드 규칙
 
-- 모듈이 아닌 일반 스크립트다. 전역 이름을 공유하므로 읽는 순서가 중요하다: engine → textures → data → models → city → world → audio → battle → icons → ui → hq → skin → trike → toon → toonman → folk → toonworld → toonprop → toontown → room → story → nest → box → boss → guide → shell → main
+- 모듈이 아닌 일반 스크립트다. 전역 이름을 공유하므로 읽는 순서가 중요하다: engine → textures → data → models → city → world → audio → battle → icons → ui → hq → skin → trike → toon → toonman → folk → toonworld → toonprop → toontown → room → story → nest → box → boss → guide → hunt → shell → main
 - 주석과 화면 문구는 한국어. 밸런스 숫자는 `data.js`에 모은다.
 - 성장률: 공·방·순 합 4.5~5.3, 체력 9.5~12.
 - 커밋은 기능 단위로, 한국어 제목으로 쓴다.

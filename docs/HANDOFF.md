@@ -1,4 +1,4 @@
-# 인수인계 (v0.24.1 기준, 2026-12-26)
+# 인수인계 (v0.25.0 기준, 2026-12-26)
 
 ## 1. PC에서 시작하기
 
@@ -71,6 +71,7 @@ v0.3.1은 개발 도구와 문서만 더한 것이며 게임 내용은 v0.3과 �
 | `www/js/nest.js` | 육성. 숫자는 `data.js`의 `NEST`, `AWAKE`, `DUST`. 저장 항목은 `eggs`와 공룡의 `x`(물려받은 기술), `aw`(각성 단계) |
 | `www/js/boss.js` | 우두머리 전투. 숫자는 `data.js`의 `LORDS`(우두머리), `FOE`(들판 공룡), `HARD`(난이도), `ECHO`(달그림자 레벨). 고치면 `npm run test:balance`로 승률을 다시 잰다 |
 | `www/js/guide.js` | 처음 안내(`GUIDE`, `Guide`)와 속도 표시(`Meter`). 안내를 더하려면 `GUIDE`에 한 줄 적고, 뜰 때를 `Guide.tick`(걸어 다닐 때), `cmd`(전투 명령), `sheet`(창) 중 한 곳에 넣는다. 본 안내는 저장 항목 `tips`에 남는다. 자동 시험은 `__noguide`로 안내를 끄고 돌고, `guide` 시험만 켠다 |
+| `www/js/hunt.js` | 자동사냥(`Hunt`). `Game.play`가 프레임마다 `Hunt.tick`을 부르고, 전투는 `Hunt.auto()`와 `Hunt.act`를 보고 저절로 싸운다. `Game.p.opt.auto`는 건드리지 않는다. 숫자는 `data.js`의 `HUNT` |
 | `www/js/trike.js` | 예전 사실풍 트리케라토스 몸. `?toon=0`과 고화질 전투에서만 쓴다 |
 | `www/js/icons.js` | 화면 그림 기호 (직접 그린 24×24 단색 SVG). 색은 글자색을 따르고 굵기는 `style.css`의 `.ic`가 정한다 |
 | `tools/score.py` | 배경 음악 11곡 제작 (Python, numpy, scipy). ffmpeg 이 없으면 Windows 내장 변환기를 `tools/mp3.ps1`로 쓴다 |
