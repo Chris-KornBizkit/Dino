@@ -148,6 +148,21 @@ const NEST = { max: 3, need: 100, win: 7, walk: .06, lv: 10, gold: [150, 25], dr
 /* 달그늘 굴: 1층 레벨과 층마다 오르는 레벨, 가장 깊은 층, 굴지기가 나오는 간격, 층 묶음마다의 기운, 기운마다 굴지기의 버릇(LORDS 번호), 레벨이 끝까지 오른 뒤 층마다 세지는 정도,
    처음 끝낸 층의 조개(보통, 굴지기. 레벨마다), 굴지기를 이겼을 때의 조개·경험치 배율과 달빛가루 */
 const CAVE = { lv: [6, 1.9], max: 60, boss: 5, el: ['leaf', 'rock', 'fire', 'ice'], lord: { leaf: 0, rock: 0, fire: 1, ice: 2 }, up: .025, gold: [14, 70], pay: { gold: 6, exp: 4, dust: 2 } };
+/* 오늘의 할 일: 하루에 고르는 수, 하나마다 주는 조개[기본, 레벨마다], 셋을 다 마쳤을 때의 보상, 알을 받기까지 다 마칠 날 수.
+   L: i 저장되는 번호(바꾸지 않는다), k 알림 종류, n 횟수, e 기운, z 할 수 있는 지역, lv 나오기 시작하는 레벨, g 같은 날 겹치지 않을 묶음 */
+const DAILY = {
+  n: 3, gold: [60, 18], all: { dust: 2, silver: 1 }, week: 7, L: [
+    { i: 'win', k: 'win', n: 3, t: '세 번 이기기', ic: 'sword', g: 'win', r: { berry: 2 } },
+    { i: 'tame', k: 'tame', n: 1, t: '공룡 한 마리 길들이기', ic: 'flute', g: 'tame', r: { reed: 3 } },
+    { i: 'hatch', k: 'hatch', n: 1, t: '알 하나 깨우기', ic: 'egg', g: 'egg', r: { honey: 2 } },
+    { i: 'jar', k: 'jar', n: 3, t: '항아리 세 개 열기', ic: 'bag', g: 'jar', r: { reed: 2 } },
+    { i: 'walk', k: 'walk', n: 400, t: '400걸음 걷기', ic: 'go', g: 'walk', r: { berry: 3 } },
+    { i: 'cave', k: 'cave', n: 1, lv: 6, t: '달그늘 굴 한 층 끝내기', ic: 'crown', g: 'cave', r: { dust: 1 } },
+    { i: 'leaf', k: 'win', n: 4, e: 'leaf', z: ['field'], lv: 3, t: '잎 기운 공룡 넷 이기기', ic: 'sword', g: 'el', r: { honey: 1 } },
+    { i: 'rock', k: 'win', n: 4, e: 'rock', z: ['mount', 'field'], lv: 14, t: '돌 기운 공룡 넷 이기기', ic: 'sword', g: 'el', r: { honey: 2 } },
+    { i: 'fire', k: 'win', n: 4, e: 'fire', z: ['mount'], lv: 14, t: '불 기운 공룡 넷 이기기', ic: 'sword', g: 'el', r: { honey: 2 } },
+    { i: 'ice', k: 'win', n: 4, e: 'ice', z: ['snow'], lv: 27, t: '눈 기운 공룡 넷 이기기', ic: 'sword', g: 'el', r: { honey: 2 } }]
+};
 /* 자동사냥: 상대로 삼을 레벨이 내 레벨보다 얼마나 높아도 되는지(약한·비슷한·강한), 얼마나 낮으면 지나칠지, 한 전투에 피리를 불어 볼 횟수 */
 const HUNT = { gap: [-3, 1, 5], low: 4, tries: 3 };
 /* 각성 단계마다 필요한 것. 한 단계에 모든 능력이 AWK 만큼 오른다 */

@@ -54,7 +54,7 @@ const UI = {
   ask(t, yes, no = '취소', fn, nofn) { this.askFn = fn; this.askNo = nofn; $('#askT').textContent = t; $('#askY').textContent = yes; $('#askN').textContent = no; this.show('#ask', true); },
 
   /** 아래쪽 메뉴. 탐험 화면과 창에서 같은 자리에 있어 엄지로 오간다. 설정은 지도 옆 톱니로 연다 */
-  nav(on) { const p = Game.p, dot = { hero: p.free > 0, bag: Game.better().length > 0, team: p.eggs.some(e => !e.w) }; return Object.keys(TABS).filter(k => k !== 'set').map(k => `<button data-a="tab" data-v="${k}" class="${k === on ? 'on' : ''}">${ic(TABS[k][1])}${TABS[k][0]}${dot[k] ? '<i></i>' : ''}</button>`).join(''); },
+  nav(on) { const p = Game.p, dot = { hero: p.free > 0, bag: Game.better().length > 0, team: p.eggs.some(e => !e.w), quest: Daily.ready() }; return Object.keys(TABS).filter(k => k !== 'set').map(k => `<button data-a="tab" data-v="${k}" class="${k === on ? 'on' : ''}">${ic(TABS[k][1])}${TABS[k][0]}${dot[k] ? '<i></i>' : ''}</button>`).join(''); },
   hud() {
     const p = Game.p; if (!p) return; const s = heroStat(p), q = Story.tracked(), n = q ? q.have : 0; Story.refresh(); $('#hName').textContent = p.name; $('#hLv').textContent = p.lv; $('#hHp').style.width = p.hp / s.hp * 100 + '%'; $('#hHpT').textContent = `${p.hp} / ${s.hp}`; $('#hEx').style.width = p.exp / needExp(p.lv) * 100 + '%'; $('#hFace').src = heroThumb(p.hero);
     const o = this.outs(); $('#hTeam').innerHTML = p.team.slice(0, 5).map(d => `<span class="${o.includes(d) ? '' : 'off'} ${d.hp <= 0 ? 'ko' : ''}"><img src="${thumb(d.sp)}" alt="">${bar(d.hp, dinoStat(d).hp)}</span>`).join('');

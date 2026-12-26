@@ -158,9 +158,10 @@ const Story = {
   go(id) {
     const p = Game.p, q = REQ[id], g = q.g, P = Game.pc, near = L => L.sort((a, b) => dist2(a.x, a.z, P.x, P.z) - dist2(b.x, b.z, P.x, P.z))[0]; if (this.full(p, id)) return this.walkNpc(q.by); if (g.k === 'talk') return this.walkNpc(g.npc);
     if (g.k === 'bring') { UI.toast(`${ITEMS[g.it].n}은 잡화 상점에 있습니다`); return this.walkNpc('general'); } if (g.k === 'with') { UI.toast('공룡 가방에서 데려올 수 있습니다'); return UI.acts.box(); }
-    if (g.k === 'hatch') return p.eggs.some(e => !e.w) ? UI.menu('team') : UI.toast(p.eggs.length ? '함께 걷거나 이기면 알이 따뜻해집니다' : '알은 전투에서 얻거나 공룡 우리에서 짝지어 얻습니다'); if (g.k === 'awake') return UI.menu('team'); if (g.k === 'breed') return this.walkNpc('ranch'); if (World.id !== g.z) return Game.toZone(g.z); if (g.k === 'win' || g.k === 'tame') return this.hunt(g.z, s => !g.e || s.e === g.e);
+    if (g.k === 'hatch') return this.goEgg(); if (g.k === 'awake') return UI.menu('team'); if (g.k === 'breed') return this.walkNpc('ranch'); if (World.id !== g.z) return Game.toZone(g.z); if (g.k === 'win' || g.k === 'tame') return this.hunt(g.z, s => !g.e || s.e === g.e);
     const s = near(g.k === 'jar' ? (World.loot || []).filter(l => l.t <= 0) : this.spots.filter(s => s.id === id)); if (s) Game.walkTo(s.x, s.z, { spot: 1 }); else UI.toast('조금 뒤에 다시 찾아보세요');
   },
+  goEgg() { const L = Game.p.eggs; return L.some(e => !e.w) ? UI.menu('team') : UI.toast(L.length ? '함께 걷거나 이기면 알이 따뜻해집니다' : '알은 전투에서 얻거나 공룡 우리에서 짝지어 얻습니다'); },
   /** 자장가를 모으는 임무: 되찾을 수 있는 노래를 가진 사람에게 간다 */
   goSong() { const p = Game.p, L = Object.keys(REQ).filter(id => !p.rd.includes(id) && this.next(p, REQ[id].by) === id), on = L.find(id => p.req[id] !== undefined); if (on) { p.trk = on; UI.hud(); return this.go(on); } if (L[0]) return this.walkNpc(REQ[L[0]].by); UI.toast('지금은 부탁이 있는 주민이 없습니다'); },
   /* ---- 임무 화면 ---- */
